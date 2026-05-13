@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://co72t1owwdftj"]
+
+[ext_resource type="Script" uid="uid://q0yfhllernu7" path="res://Arrow.gd" id="1_l5ahi"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_kks1g"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_l5ahi"]
+albedo_color = Color(0.7529412, 0.7529412, 0.7529412, 1)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_l5ahi"]
+
+[node name="Arrow" type="RigidBody3D" unique_id=1029612212]
+axis_lock_angular_x = true
+axis_lock_angular_y = true
+axis_lock_angular_z = true
+mass = 0.03
+contact_monitor = true
+max_contacts_reported = 4
+linear_damp = 0.08
+angular_damp = 0.05
+script = ExtResource("1_l5ahi")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=920186987]
+transform = Transform3D(0.025, 0, 0, 0, -3.059797e-08, -0.025, 0, 0.7, -1.0927848e-09, 0, 0, 0)
+mesh = SubResource("CylinderMesh_kks1g")
+surface_material_override/0 = SubResource("StandardMaterial3D_l5ahi")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=2058992752]
+shape = SubResource("CapsuleShape3D_l5ahi")

@@ -1,0 +1,74 @@
+[gd_scene format=3 uid="uid://dnayi5t4cwp2x"]
+
+[ext_resource type="PackedScene" uid="uid://dknmopfr3oi8t" path="res://sam.fbx" id="1_ul3c4"]
+[ext_resource type="Texture2D" uid="uid://hdwesuorpwbv" path="res://middleage_lightskinned_male_diffuse.png" id="2_d1i8d"]
+[ext_resource type="Texture2D" uid="uid://dlcvbhuatpllv" path="res://short02_diffuse.png" id="3_lhleb"]
+[ext_resource type="Texture2D" uid="uid://brt81p51ldejb" path="res://blue_eye.png" id="4_rd6hs"]
+[ext_resource type="Texture2D" uid="uid://crnfkepo1d1ke" path="res://eyebrow012.png" id="5_k8dqy"]
+[ext_resource type="Texture2D" uid="uid://bjrc7l5x0jggq" path="res://teeth.png" id="6_qfnh0"]
+[ext_resource type="Texture2D" uid="uid://bp73cv1kgkcho" path="res://tongue01_diffuse.png" id="7_mfdj4"]
+[ext_resource type="Texture2D" uid="uid://gevinhvvwa6l" path="res://shoes05_diffuse.png" id="8_uy7lv"]
+[ext_resource type="Texture2D" uid="uid://0g647gtdsgp6" path="res://male_casualsuit06_diffuse.png" id="9_ucyn5"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0dkd2"]
+albedo_texture = ExtResource("2_d1i8d")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_iopu8"]
+albedo_texture = ExtResource("3_lhleb")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5t4it"]
+albedo_texture = ExtResource("4_rd6hs")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rt36t"]
+albedo_texture = ExtResource("5_k8dqy")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_xo66w"]
+albedo_texture = ExtResource("6_qfnh0")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_0qeqn"]
+albedo_texture = ExtResource("7_mfdj4")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_py6kf"]
+albedo_texture = ExtResource("8_uy7lv")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_lualp"]
+albedo_texture = ExtResource("9_ucyn5")
+
+[sub_resource type="Animation" id="Animation_ippdm"]
+resource_name = "new_animation"
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_nfbym"]
+_data = {
+&"new_animation": SubResource("Animation_ippdm")
+}
+
+[node name="sam" instance=ExtResource("1_ul3c4")]
+
+[node name="male_muscle_13290Mesh" parent="Game_engine/Skeleton3D" index="0"]
+surface_material_override/0 = SubResource("StandardMaterial3D_0dkd2")
+
+[node name="short02Mesh" parent="Game_engine/Skeleton3D" index="1"]
+surface_material_override/0 = SubResource("StandardMaterial3D_iopu8")
+
+[node name="high-polyMesh" parent="Game_engine/Skeleton3D" index="2"]
+surface_material_override/0 = SubResource("StandardMaterial3D_5t4it")
+
+[node name="eyebrow012Mesh" parent="Game_engine/Skeleton3D" index="3"]
+surface_material_override/0 = SubResource("StandardMaterial3D_rt36t")
+
+[node name="teeth_baseMesh" parent="Game_engine/Skeleton3D" index="4"]
+surface_material_override/0 = SubResource("StandardMaterial3D_xo66w")
+
+[node name="tongue01Mesh" parent="Game_engine/Skeleton3D" index="5"]
+surface_material_override/0 = SubResource("StandardMaterial3D_0qeqn")
+
+[node name="shoes05Mesh" parent="Game_engine/Skeleton3D" index="6"]
+surface_material_override/0 = SubResource("StandardMaterial3D_py6kf")
+
+[node name="male_casualsuit06Mesh" parent="Game_engine/Skeleton3D" index="7"]
+surface_material_override/0 = SubResource("StandardMaterial3D_lualp")
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." index="1"]
+libraries = {
+&"": SubResource("AnimationLibrary_nfbym")
+}
