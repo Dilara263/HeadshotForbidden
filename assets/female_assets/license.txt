@@ -1,0 +1,11 @@
+Model Information:
+* title:	Female Agent Model(Fuse Model)
+* source:	https://sketchfab.com/3d-models/female-agent-modelfuse-model-386bf4aafdcd4fb39262ad72a05b1427
+* author:	jasonliu0902 (https://sketchfab.com/jasonliu0902)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Female Agent Model(Fuse Model)" (https://sketchfab.com/3d-models/female-agent-modelfuse-model-386bf4aafdcd4fb39262ad72a05b1427) by jasonliu0902 (https://sketchfab.com/jasonliu0902) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

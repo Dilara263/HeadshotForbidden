@@ -1,0 +1,119 @@
+extends XROrigin3D
+
+@export var arrow_scene: PackedScene
+@export var shoot_power: float = 18.0
+
+@onready var arrow_spawn: Marker3D = $XRCamera3D/ArrowSpawn
+@onready var pause_menu: Control = get_tree().current_scene.get_node_or_null("UI/PauseMenu")
+@onready var pause_buttons: VBoxContainer = get_tree().current_scene.get_node_or_null("UI/PauseMenu/VBoxContainer")
+
+var pause_open := false
+
+func _ready() -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+	if pause_menu:
+		pause_menu.visible = false
+		pause_menu.process_mode = Node.PROCESS_MODE_ALWAYS
+		pause_menu.set_anchors_preset(Control.PRESET_FULL_RECT)
+		pause_menu.offset_left = 0
+		pause_menu.offset_top = 0
+		pause_menu.offset_right = 0
+		pause_menu.offset_bottom = 0
+
+	var color_rect := get_tree().current_scene.get_node_or_null("UI/PauseMenu/ColorRect")
+	if color_rect:
+		color_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+		color_rect.offset_left = 0
+		color_rect.offset_top = 0
+		color_rect.offset_right = 0
+		color_rect.offset_bottom = 0
+		color_rect.color = Color(0, 0, 0, 0.45)
+
+	if pause_buttons:
+		pause_buttons.set_anchors_preset(Control.PRESET_CENTER)
+		pause_buttons.position = Vector2.ZERO
+		pause_buttons.custom_minimum_size = Vector2(220, 130)
+
+	var resume_button := get_tree().current_scene.get_node_or_null("UI/PauseMenu/VBoxContainer/ResumeButton")
+	var restart_button := get_tree().current_scene.get_node_or_null("UI/PauseMenu/VBoxContainer/RestartButton")
+	var quit_button := get_tree().current_scene.get_node_or_null("UI/PauseMenu/VBoxContainer/QuitButton")
+
+	if resume_button:
+		resume_button.text = "Weiter"
+		resume_button.pressed.connect(_resume_game)
+
+	if restart_button:
+		restart_button.text = "Neustarten"
+		restart_button.pressed.connect(_restart_game)
+
+	if quit_button:
+		quit_button.text = "Hauptmenü"
+		quit_button.pressed.connect(_go_to_main_menu)
+
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").setup_game()
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		_toggle_pause_menu()
+		return
+
+	if pause_open:
+		return
+
+	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		$XRCamera3D.rotate_y(deg_to_rad(-event.relative.x * 0.1))
+		$XRCamera3D.rotate_x(deg_to_rad(-event.relative.y * 0.1))
+		$XRCamera3D.rotation.x = clamp($XRCamera3D.rotation.x, deg_to_rad(-60), deg_to_rad(60))
+
+	if event.is_action_pressed("shoot") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		_fire_arrow()
+
+func _toggle_pause_menu() -> void:
+	if pause_open:
+		_resume_game()
+	else:
+		pause_open = true
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+		if pause_menu:
+			pause_menu.visible = true
+
+func _resume_game() -> void:
+	pause_open = false
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+	if pause_menu:
+		pause_menu.visible = false
+
+func _restart_game() -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	get_tree().reload_current_scene()
+
+func _go_to_main_menu() -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	get_tree().change_scene_to_file("res://MainMenu.tscn")
+
+func _fire_arrow() -> void:
+	if not arrow_scene:
+		push_warning("Achtung: Arrow Scene tanımlanmamış! Inspector'dan yükleyin.")
+		return
+
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.game_finished or gm.current_arrows <= 0:
+			return
+
+	var arrow_instance = arrow_scene.instantiate() as RigidBody3D
+	get_tree().current_scene.add_child(arrow_instance)
+
+	arrow_instance.global_transform = arrow_spawn.global_transform
+
+	var forward_direction = -arrow_spawn.global_transform.basis.z.normalized()
+
+	arrow_instance.sleeping = false
+	arrow_instance.linear_velocity = forward_direction * shoot_power
+
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").arrow_fired()

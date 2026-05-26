@@ -1,0 +1,57 @@
+[gd_scene format=3 uid="uid://c3ppal7l8b13k"]
+
+[ext_resource type="Script" uid="uid://kwp7q464i6tm" path="res://main_menu.gd" id="1_i26rj"]
+
+[node name="MainMenu" type="Control" unique_id=1337533603]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_i26rj")
+
+[node name="Background" type="ColorRect" parent="." unique_id=1695140368]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Title" type="Label" parent="." unique_id=1304163220]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 23.0
+
+[node name="MenuButtons" type="VBoxContainer" parent="." unique_id=482503741]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="StartButton" type="Button" parent="MenuButtons" unique_id=2092780076]
+layout_mode = 2
+text = "Spiel Starten"
+
+[node name="SettingsButton" type="Button" parent="MenuButtons" unique_id=2017878808]
+layout_mode = 2
+text = "Optionen"
+
+[node name="ExitButton" type="Button" parent="MenuButtons" unique_id=540088159]
+layout_mode = 2
+text = "Beenden"
+
+[node name="DifficultyPanel" type="Panel" parent="." unique_id=969678907]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="ArrowCountSlider" type="HSlider" parent="DifficultyPanel" unique_id=530905450]
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 16.0
+
+[node name="AppleSizeSlider" type="HSlider" parent="DifficultyPanel" unique_id=1433196582]
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 16.0
+
+[node name="ManHealthSlider" type="HSlider" parent="DifficultyPanel" unique_id=1769513335]
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 16.0

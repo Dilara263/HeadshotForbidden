@@ -1,0 +1,11 @@
+Model Information:
+* title:	Middle-aged guy in a suit
+* source:	https://sketchfab.com/3d-models/middle-aged-guy-in-a-suit-8fc94bfe903a4f48a39a8bd93e5dbb05
+* author:	ustoopia (https://sketchfab.com/ustoopia)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Middle-aged guy in a suit" (https://sketchfab.com/3d-models/middle-aged-guy-in-a-suit-8fc94bfe903a4f48a39a8bd93e5dbb05) by ustoopia (https://sketchfab.com/ustoopia) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

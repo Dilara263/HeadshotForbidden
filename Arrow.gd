@@ -1,33 +1,59 @@
 extends RigidBody3D
 
-@export var life_time := 5.0
-@export var rotate_speed := 12.0
-@export var min_rotate_velocity := 0.2
+var is_flying: bool = true
+var already_hit := false
 
-var flying := false
-var stuck := false
+func _ready() -> void:
+	contact_monitor = true
+	max_contacts_reported = 8
 
-func _ready():
-	add_to_group("arrow")
-	gravity_scale = 1.0
-	linear_damp = 0.08
-	angular_damp = 0.05
-	
-	await get_tree().create_timer(life_time).timeout
-	queue_free()
+	# TargetMan hitbox layer = 8. Ground genelde layer = 1.
+	collision_layer = 4
+	collision_mask = 1 | 8
 
-func launch(direction: Vector3, power: float):
-	flying = true
-	stuck = false
-	freeze = false
-	
-	linear_velocity = direction.normalized() * power
+	if not body_entered.is_connected(_on_body_entered):
+		body_entered.connect(_on_body_entered)
+
+	print("Arrow ready. layer=", collision_layer, " mask=", collision_mask)
+
+func _physics_process(_delta: float) -> void:
+	if is_flying and linear_velocity.length() > 0.1:
+		var direction = linear_velocity.normalized()
+
+		if abs(direction.dot(Vector3.UP)) < 0.99:
+			look_at(global_position + direction, Vector3.UP)
+		else:
+			look_at(global_position + direction, Vector3.RIGHT)
+
+func _on_body_entered(body: Node) -> void:
+	if already_hit:
+		return
+
+	already_hit = true
+
+	print("Arrow collided with: ", body.name, " groups=", body.get_groups())
+
+	var hit_type := ""
+
+	if body.name == "AppleHitbox" or body.is_in_group("hitbox_apple"):
+		hit_type = "apple"
+	elif body.name == "HeadHitbox" or body.is_in_group("hitbox_head"):
+		hit_type = "head"
+	elif body.name == "BodyHitbox" or body.is_in_group("hitbox_body"):
+		hit_type = "body"
+
+	if hit_type != "":
+		if has_node("/root/GameManager"):
+			get_node("/root/GameManager").handle_hit(hit_type)
+
+		queue_free()
+		return
+
+	_stick_to_target(body)
+
+func _stick_to_target(target: Node3D) -> void:
+	is_flying = false
+	freeze = true
+	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
-	
-	look_at(global_position + direction.normalized(), Vector3.UP)
-
-func _physics_process(delta):
-	if flying and not stuck and linear_velocity.length() > min_rotate_velocity:
-		var dir := linear_velocity.normalized()
-		var target_basis := Basis.looking_at(dir, Vector3.UP)
-		global_transform.basis = global_transform.basis.slerp(target_basis, rotate_speed * delta)
+	call_deferred("reparent", target)
