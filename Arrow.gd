@@ -43,10 +43,13 @@ func _on_body_entered(body: Node) -> void:
 		hit_type = "body"
 
 	if hit_type != "":
+		_stick_to_target(body)
 		if has_node("/root/GameManager"):
+			if hit_type == "head" or hit_type == "apple":
+				await get_tree().create_timer(0.8).timeout
+
 			get_node("/root/GameManager").handle_hit(hit_type)
 
-		queue_free()
 		return
 
 	_stick_to_target(body)
@@ -56,4 +59,7 @@ func _stick_to_target(target: Node3D) -> void:
 	freeze = true
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	var forward = -global_transform.basis.z.normalized()
+	# Oku biraz ileri it
+	global_position += forward * 0.25
 	call_deferred("reparent", target)

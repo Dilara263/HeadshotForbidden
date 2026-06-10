@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://bfqgiwtbioufh" path="res://TargetMan.tscn" id="1_glv2v"]
 [ext_resource type="Script" uid="uid://bxdhimjc7ftja" path="res://PlayerTest.gd" id="1_r0du0"]
-[ext_resource type="PackedScene" uid="uid://ba831m88mg117" path="res://Arrow.tscn" id="2_cm0pq"]
+[ext_resource type="PackedScene" uid="uid://ba831m88mg117" path="res://arrow.tscn" id="2_cm0pq"]
 [ext_resource type="PackedScene" uid="uid://c6560pe7e5qi7" path="res://assets/cool_bow/scene.gltf" id="3_fos0i"]
 [ext_resource type="Script" uid="uid://doqqifj27wmt2" path="res://Target_Man.gd" id="6_3dxm6"]
 
@@ -64,12 +64,13 @@ transform = Transform3D(50, 0, 0, 0, 0.1, 0, 0, 0, 50, 0, 0, 0)
 mesh = SubResource("BoxMesh_3dxm6")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=1506250371]
+transform = Transform3D(50, 0, 0, 0, 1, 0, 0, 0, 50, 0, 0, 0)
 shape = SubResource("BoxShape3D_r0du0")
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=985267990]
+layer = 10
 
 [node name="PauseMenu" type="Control" parent="UI" unique_id=1872882789]
-visible = false
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -84,8 +85,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 2
 
 [node name="VBoxContainer" type="VBoxContainer" parent="UI/PauseMenu" unique_id=1007774622]
+process_mode = 3
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -94,6 +97,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="ResumeButton" type="Button" parent="UI/PauseMenu/VBoxContainer" unique_id=677040724]
+process_mode = 3
 layout_mode = 2
 text = "Weiter"
 

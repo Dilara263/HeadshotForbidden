@@ -244,7 +244,7 @@ Arrow collision shape çok büyük/küçük mü?
 Ok çok hızlı gidip objenin içinden geçiyor mu? Gerekirse continuous_cd = true.
 Bilinen Sorunlar / Yapılacaklar
 1. Ok yere saplanmıyor
-Şu an hedef hitbox çarpışmaları algılanıyor, ancak zemin teması her zaman düzgün saplanma üretmiyor olabilir.
++Şu an hedef hitbox çarpışmaları algılanıyor, ancak zemin teması her zaman düzgün saplanma üretmiyor olabilir.
 
 Kontrol edilecekler:
 
@@ -264,7 +264,7 @@ HeadHitbox küçültülecek ve gerçek kafa hizasına alınacak.
 BodyHitbox gerçek gövdeyi daha iyi kapsayacak.
 Adamın boyu/görsel ölçeği artırılacak.
 Elma konumu kafaya göre yeniden kalibre edilecek.
-Ok collision shape’i küçültülerek haksız kafa vuruşları azaltılacak.
++Ok collision shape’i küçültülerek haksız kafa vuruşları azaltılacak.
 3. Erkek / kadın hedef seçimi
 Opsiyonel özellik.
 
@@ -313,7 +313,7 @@ OpenXR input map temizliği
 VR kamera yüksekliği kalibrasyonu
 kontrol edilmeli.
 
-Devam Edecek Kişi İçin Kısa Özet
+.e.vam Edecek Kişi İçin Kısa Özet
 Projenin merkezi artık Game_Manager.gd Autoload scriptidir. Menü slider değerleri buraya yazılır, oyun sahnesi açılınca setup_game() bu değerleri kullanır.
 
 Çarpışma sistemi Arrow.gd üzerinden çalışır. Ok body_entered ile hangi hitbox’a değdiğini algılar ve GameManager.handle_hit() çağırır.
@@ -324,3 +324,29 @@ Arrow ready. layer=4 mask=9
 Arrow collided with: BodyHitbox
 HIT DETECTED: body
 Bunlar görünüyorsa temel sistem çalışıyor demektir. Bundan sonraki ana iş koddan çok kalibrasyondur: hitbox boyutları, ok collision shape’i, hedef mesafesi ve ok fiziği.
+-----------------------------------------------------------------------------------
+09.06.2026
+## Son Güncellemeler
+### Pause Menü
+* ESC menüsü düzeltildi.
+* Resume, Restart ve Main Menu butonları çalışır hale getirildi.
+* Mouse görünürlüğü ve UI etkileşimi düzeltildi.
+
+### Ok Sistemi
+* Ground collision düzeltildi.
+* Okun zeminin içinden geçmesi sorunu giderildi.
+* RayCast yönü yeniden ayarlandı.
+* ArrowMesh ve CollisionShape hizalandı.
+* Ok saplanma sistemi iyileştirildi.
+
+### Hedef Vuruşları
+* Ok artık Body, Head ve Apple hitbox'larına saplanıyor.
+* Çarpışma sonrası ok kaybolmuyor.
+* Hedef üzerinde görünür şekilde kalıyor.
+
+### Sonuç Ekranı
+* Kafa ve elma vuruşlarında sonuç ekranı gecikmeli gösteriliyor.
+* Oyuncu okun nereye saplandığını gördükten sonra kazanma/kaybetme ekranı açılıyor.
+
+!!!Tespit Edilen Hata:
+	bazen ok atarken bir kez mause a tıklanmasına rağmen ok sayısı birden fazla azalıyor hata tekrar kontrol edilip düzeltilmeli

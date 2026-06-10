@@ -5,7 +5,7 @@
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_a8t2u"]
 height = 1.4
-radius = 0.035
+radius = 0.030273438
 
 [node name="Arrow" type="RigidBody3D" unique_id=2001279421]
 collision_layer = 2
@@ -14,11 +14,12 @@ max_contacts_reported = 4
 script = ExtResource("1_265pn")
 
 [node name="ArrowMesh" type="MeshInstance3D" parent="." unique_id=1799416638]
-transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, 0, 0, 0)
+transform = Transform3D(-4.371139e-09, 0, 0.1, 0, 0.1, 0, -0.1, 0, -4.371139e-09, 0, 0, 0)
 mesh = ExtResource("2_a8t2u")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=950960051]
-transform = Transform3D(-4.371139e-08, -1, -4.371139e-08, 0, -4.371139e-08, 1, -1, 4.371139e-08, 1.9106855e-15, -0.48924994, 1.8696065e-15, 2.1385793e-08)
+transform = Transform3D(-1, -8.742278e-08, -4.371139e-08, 4.371139e-08, 1.9106855e-15, -1, 8.742278e-08, -1, 1.9106855e-15, -0.07969445, -0.08663055, -0.16981296)
 shape = SubResource("CylinderShape3D_a8t2u")
 
 [node name="RayCast3D" type="RayCast3D" parent="." unique_id=34416439]
+target_position = Vector3(0, 0, -1)
