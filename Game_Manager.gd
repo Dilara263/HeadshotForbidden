@@ -1,38 +1,76 @@
 extends Node
 
-var total_arrows: int = 10
-var current_arrows: int = 10
-
+# --- Menüden gelen ayarlar ---
+var total_arrows: int = 5
+var current_arrows: int = 5
 var target_apple_size: float = 1.0
 
-var body_hits_to_kill: int = 4
-var body_hits_taken: int = 0
-
+# --- Can sistemi ---
+var man_health: float = 100.0
 var game_finished := false
 
+# --- Tur sistemi ---
+var current_round: int = 1
+var max_rounds: int = 3
+
+const ARROWS_LOSS_PER_ROUND: int = 1
+const APPLE_SCALE_PER_ROUND: Array = [1.0, 0.72, 0.50]
+
+# 0=Sehr kurz  1=Kurz  2=Mittel  3=Lang  4=Sehr lang
+var distance_preset: int = 2
+const DISTANCE_PRESETS: Array = [
+	[-4.0,  -6.0,  -8.0],   # Sehr kurz
+	[-6.0,  -9.0, -13.0],   # Kurz
+	[-9.0, -14.0, -20.0],   # Mittel
+	[-13.0,-20.0, -28.0],   # Lang
+	[-18.0,-27.0, -38.0],   # Sehr lang
+]
+
+# --- Skor sistemi (turlar arası kalıcı) ---
+var total_score: int = 0
+const APPLE_SCORE_BASE:  int = 1000   # her turda current_round ile çarpılır
+const DAMAGE_PENALTY_BODY: float = 4.0  # hasar * bu çarpan = eksi puan
+const DAMAGE_PENALTY_LIMB: float = 2.0
+
+# --- HUD referansları ---
 var hud_layer: CanvasLayer
 var health_bar: ProgressBar
-var health_label: Label
-var arrows_label: Label
+var arrows_container: HBoxContainer
+var score_label: Label
+var round_label: Label
 var result_overlay: Control
 var result_label: Label
+var crosshair_node: Control
+var arrows_root: Control   # sağ alt ok paneli
+
 
 func setup_game() -> void:
-	current_arrows = total_arrows
-	body_hits_taken = 0
+	man_health = 100.0
 	game_finished = false
+	current_arrows = max(total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND, 1)
 
 	await get_tree().process_frame
 
 	_build_hud()
+	_apply_round_settings()
+	_update_hud()
+
+	print("--- Runde %d | Pfeile: %d | Score: %d ---" % [current_round, current_arrows, total_score])
+
+
+func _apply_round_settings() -> void:
+	var scale_val: float = APPLE_SCALE_PER_ROUND[current_round - 1]
+	var preset_distances: Array = DISTANCE_PRESETS[clamp(distance_preset, 0, 4)]
+	var dist_val: float = preset_distances[current_round - 1]
 
 	var apple = get_tree().current_scene.find_child("AppleHitbox", true, false)
 	if apple:
-		apple.scale = Vector3.ONE * (2.0 * target_apple_size)
+		apple.scale = Vector3.ONE * (2.0 * target_apple_size * scale_val)
 
-	_update_hud()
+	var man = get_tree().current_scene.find_child("TargetMan", true, false)
+	if man:
+		man.position.z = dist_val
 
-	print("Pfeile: ", current_arrows, " | Apfelgröße: ", target_apple_size, " | Tod nach Körpertreffern: ", body_hits_to_kill)
 
 func arrow_fired() -> void:
 	if game_finished:
@@ -42,13 +80,11 @@ func arrow_fired() -> void:
 	current_arrows = max(current_arrows, 0)
 	_update_hud()
 
-	print("Verbleibende Pfeile: ", current_arrows)
-
 	if current_arrows <= 0:
 		await get_tree().create_timer(1.8).timeout
-
 		if not game_finished:
 			game_over(false, "Keine Pfeile mehr!")
+
 
 func handle_hit(hit_type: String) -> void:
 	if game_finished:
@@ -56,22 +92,44 @@ func handle_hit(hit_type: String) -> void:
 
 	print("HIT DETECTED: ", hit_type)
 
-	if hit_type == "apple":
-		game_over(true, "Gewonnen!")
+	match hit_type:
+		"apple":
+			_on_apple_hit()
+		"head":
+			man_health = 0.0
+			_update_hud()
+			game_over(false, "Kopfschuss verboten!")
+		"body":
+			_deal_damage(randf_range(25.0, 30.0), DAMAGE_PENALTY_BODY)
+		"arm", "leg":
+			_deal_damage(randf_range(15.0, 20.0), DAMAGE_PENALTY_LIMB)
 
-	elif hit_type == "head":
-		game_over(false, "Kopfschuss verboten!")
 
-	elif hit_type == "body":
-		body_hits_taken += 1
-		body_hits_taken = clamp(body_hits_taken, 0, body_hits_to_kill)
+func _deal_damage(amount: float, penalty_mult: float) -> void:
+	man_health = max(man_health - amount, 0.0)
+	var penalty: int = int(amount * penalty_mult)
+	total_score = total_score - penalty
+	_update_hud()
+	print("Schaden: %.1f%% | -%d Pkt | Score: %d" % [amount, penalty, total_score])
 
-		_update_hud()
+	if man_health <= 0.0:
+		game_over(false, "Der Mann ist tot!")
 
-		print("Körpertreffer: ", body_hits_taken, "/", body_hits_to_kill)
 
-		if body_hits_taken >= body_hits_to_kill:
-			game_over(false, "Der Mann ist tot!")
+func _on_apple_hit() -> void:
+	var bonus: int = APPLE_SCORE_BASE * current_round
+	total_score += bonus
+	game_finished = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	_hide_crosshair()
+	_update_hud()
+	print("+%d Pkt (Apfel) | Score: %d" % [bonus, total_score])
+
+	if current_round >= max_rounds:
+		_show_final_win_screen()
+	else:
+		_show_round_complete_screen()
+
 
 func game_over(won: bool, message: String = "") -> void:
 	if game_finished:
@@ -79,14 +137,13 @@ func game_over(won: bool, message: String = "") -> void:
 
 	game_finished = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-
+	_hide_crosshair()
 	_show_result_screen(won, message)
 
-	if won:
-		print("--- DU HAST GEWONNEN! ---")
-	else:
-		print("--- GAME OVER! ---")
 
+# ---------------------------------------------------------------------------
+# HUD inşası
+# ---------------------------------------------------------------------------
 func _build_hud() -> void:
 	if hud_layer and is_instance_valid(hud_layer):
 		hud_layer.queue_free()
@@ -99,37 +156,121 @@ func _build_hud() -> void:
 	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud_layer.add_child(hud_root)
 
-	var top_panel := Panel.new()
-	top_panel.position = Vector2(24, 24)
-	top_panel.size = Vector2(360, 92)
-	hud_root.add_child(top_panel)
-
+	# --- Ortak stil ---
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.04, 0.045, 0.052, 0.88)
-	panel_style.border_color = Color(0.26, 0.28, 0.32, 1.0)
+	panel_style.bg_color = Color(0.06, 0.08, 0.14, 0.96)
+	panel_style.border_color = Color(0.18, 0.22, 0.32, 1.0)
 	panel_style.set_border_width_all(1)
-	panel_style.corner_radius_top_left = 6
-	panel_style.corner_radius_top_right = 6
-	panel_style.corner_radius_bottom_left = 6
-	panel_style.corner_radius_bottom_right = 6
-	top_panel.add_theme_stylebox_override("panel", panel_style)
+	panel_style.corner_radius_top_left    = 10
+	panel_style.corner_radius_top_right   = 10
+	panel_style.corner_radius_bottom_left = 10
+	panel_style.corner_radius_bottom_right = 10
+	panel_style.content_margin_left   = 6
+	panel_style.content_margin_right  = 6
+	panel_style.content_margin_top    = 6
+	panel_style.content_margin_bottom = 6
 
-	health_label = Label.new()
-	health_label.position = Vector2(16, 10)
-	health_label.size = Vector2(320, 24)
-	top_panel.add_child(health_label)
+	# Panel yüksekliği: üst padding + bar satırı + ayraç + ok satırı + alt padding
+	var panel_h := 14 + 20 + 8 + 28 + 10   # = 80
 
+	# --- Sol üst ana panel: can barı + ok ikonları ---
+	var left_panel := Panel.new()
+	left_panel.position = Vector2(20, 20)
+	left_panel.size     = Vector2(190, panel_h)
+	left_panel.add_theme_stylebox_override("panel", panel_style)
+	hud_root.add_child(left_panel)
+
+	# Kalp ikonu — can barıyla aynı yükseklikte, kare
+	var hp_lbl := Label.new()
+	hp_lbl.text = "♥"
+	hp_lbl.position = Vector2(8, 12)
+	hp_lbl.size = Vector2(16, 16)
+	hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hp_lbl.add_theme_font_size_override("font_size", 12)
+	hp_lbl.add_theme_color_override("font_color", Color(0.92, 0.20, 0.20))
+	left_panel.add_child(hp_lbl)
+
+	# Can barı — kalp ikonunun tam yanında, dikey ortalı
 	health_bar = ProgressBar.new()
-	health_bar.position = Vector2(16, 38)
-	health_bar.size = Vector2(328, 18)
+	health_bar.position = Vector2(28, 12)
+	health_bar.size = Vector2(152, 16)
 	health_bar.show_percentage = false
-	top_panel.add_child(health_bar)
+	health_bar.min_value = 0.0
+	health_bar.max_value = 100.0
+	left_panel.add_child(health_bar)
 
-	arrows_label = Label.new()
-	arrows_label.position = Vector2(16, 62)
-	arrows_label.size = Vector2(320, 24)
-	top_panel.add_child(arrows_label)
+	# Ayraç
+	var divider := ColorRect.new()
+	divider.color = Color(0.25, 0.27, 0.30, 0.55)
+	divider.position = Vector2(8, 42)
+	divider.size = Vector2(174, 1)
+	left_panel.add_child(divider)
 
+	# Ok ikonları satırı
+	arrows_container = HBoxContainer.new()
+	arrows_container.position = Vector2(8, 50)
+	arrows_container.size = Vector2(174, 24)
+	arrows_container.add_theme_constant_override("separation", 3)
+	left_panel.add_child(arrows_container)
+
+	arrows_root = left_panel
+
+	# --- Sağ panel: Runde + Skor ---
+	var right_panel := Panel.new()
+	right_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	right_panel.offset_left   = -190
+	right_panel.offset_top    =  20
+	right_panel.offset_right  = -16
+	right_panel.offset_bottom =  112
+	right_panel.add_theme_stylebox_override("panel", panel_style)
+	hud_root.add_child(right_panel)
+
+	# Tur başlığı (küçük, soluk)
+	var runde_caption := Label.new()
+	runde_caption.text = "RUNDE"
+	runde_caption.add_theme_font_size_override("font_size", 10)
+	runde_caption.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
+	runde_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	runde_caption.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	runde_caption.offset_top    = 8
+	runde_caption.offset_bottom = 22
+	right_panel.add_child(runde_caption)
+
+	# Tur numarası (büyük, parlak)
+	round_label = Label.new()
+	round_label.text = "%d / %d" % [current_round, max_rounds]
+	round_label.add_theme_font_size_override("font_size", 26)
+	round_label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.4))
+	round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	round_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	round_label.offset_top    = 20
+	round_label.offset_bottom = 52
+	right_panel.add_child(round_label)
+
+	# Skor başlığı
+	var score_caption := Label.new()
+	score_caption.text = "SCORE"
+	score_caption.add_theme_font_size_override("font_size", 10)
+	score_caption.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
+	score_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_caption.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	score_caption.offset_top    = 52
+	score_caption.offset_bottom = 64
+	right_panel.add_child(score_caption)
+
+	# Skor değeri
+	score_label = Label.new()
+	score_label.text = "0"
+	score_label.add_theme_font_size_override("font_size", 16)
+	score_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	score_label.offset_top    = 62
+	score_label.offset_bottom = 90
+	right_panel.add_child(score_label)
+
+	# --- Sonuç overlay ---
 	result_overlay = Control.new()
 	result_overlay.visible = false
 	result_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -142,48 +283,183 @@ func _build_hud() -> void:
 
 	var result_panel := Panel.new()
 	result_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	result_panel.offset_left = -210
-	result_panel.offset_top = -120
-	result_panel.offset_right = 210
-	result_panel.offset_bottom = 120
+	result_panel.offset_left   = -220
+	result_panel.offset_top    = -140
+	result_panel.offset_right  =  220
+	result_panel.offset_bottom =  140
+	result_panel.add_theme_stylebox_override("panel", panel_style)
 	result_overlay.add_child(result_panel)
 
-	result_panel.add_theme_stylebox_override("panel", panel_style)
-
 	result_label = Label.new()
-	result_label.position = Vector2(20, 30)
-	result_label.size = Vector2(380, 50)
+	result_label.position = Vector2(20, 20)
+	result_label.size = Vector2(400, 70)
 	result_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	result_label.add_theme_font_size_override("font_size", 28)
+	result_label.vertical_alignment   = VERTICAL_ALIGNMENT_CENTER
+	result_label.add_theme_font_size_override("font_size", 26)
 	result_panel.add_child(result_label)
 
-	var restart_button := Button.new()
-	restart_button.text = "Neustarten"
-	restart_button.position = Vector2(70, 110)
-	restart_button.size = Vector2(280, 36)
-	restart_button.pressed.connect(_restart_game)
-	result_panel.add_child(restart_button)
+	# Skor özeti (overlay içinde)
+	var overlay_score := Label.new()
+	overlay_score.name = "OverlayScore"
+	overlay_score.position = Vector2(20, 90)
+	overlay_score.size = Vector2(400, 28)
+	overlay_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	overlay_score.add_theme_font_size_override("font_size", 16)
+	overlay_score.add_theme_color_override("font_color", Color(1.0, 0.88, 0.4))
+	result_panel.add_child(overlay_score)
 
-	var menu_button := Button.new()
-	menu_button.text = "Hauptmenü"
-	menu_button.position = Vector2(70, 156)
-	menu_button.size = Vector2(280, 36)
-	menu_button.pressed.connect(_go_to_main_menu)
-	result_panel.add_child(menu_button)
+	var primary_btn := Button.new()
+	primary_btn.name = "PrimaryButton"
+	primary_btn.text = "Neustarten"
+	primary_btn.position = Vector2(60, 128)
+	primary_btn.size = Vector2(320, 40)
+	primary_btn.pressed.connect(_restart_game)
+	result_panel.add_child(primary_btn)
 
+	var menu_btn := Button.new()
+	menu_btn.text = "Hauptmenü"
+	menu_btn.position = Vector2(60, 176)
+	menu_btn.size = Vector2(320, 40)
+	menu_btn.pressed.connect(_go_to_main_menu)
+	result_panel.add_child(menu_btn)
+
+	# --- Crosshair ---
+	crosshair_node = Control.new()
+	crosshair_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	crosshair_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_root.add_child(crosshair_node)
+
+	var ch_h := ColorRect.new()
+	ch_h.color = Color(1, 1, 1, 0.85)
+	ch_h.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	ch_h.offset_left = -9; ch_h.offset_right = 9
+	ch_h.offset_top  = -1; ch_h.offset_bottom = 1
+	crosshair_node.add_child(ch_h)
+
+	var ch_v := ColorRect.new()
+	ch_v.color = Color(1, 1, 1, 0.85)
+	ch_v.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	ch_v.offset_left = -1; ch_v.offset_right = 1
+	ch_v.offset_top  = -9; ch_v.offset_bottom = 9
+	crosshair_node.add_child(ch_v)
+
+
+func _hide_crosshair() -> void:
+	if crosshair_node and is_instance_valid(crosshair_node):
+		crosshair_node.visible = false
+
+
+# ---------------------------------------------------------------------------
+# HUD güncelleme
+# ---------------------------------------------------------------------------
 func _update_hud() -> void:
 	if not health_bar:
 		return
 
-	var remaining_hits := body_hits_to_kill - body_hits_taken
+	health_bar.value = man_health
 
-	health_bar.min_value = 0
-	health_bar.max_value = body_hits_to_kill
-	health_bar.value = remaining_hits
+	var ratio := man_health / 100.0
+	var bar_color: Color
+	if ratio > 0.5:
+		bar_color = Color(0.2, 0.85, 0.3)
+	elif ratio > 0.25:
+		bar_color = Color(0.95, 0.78, 0.1)
+	else:
+		bar_color = Color(0.95, 0.2, 0.2)
 
-	health_label.text = "Mann Leben: " + str(remaining_hits) + " / " + str(body_hits_to_kill)
-	arrows_label.text = "Pfeile: " + str(current_arrows) + " / " + str(total_arrows)
+	var fill_style := StyleBoxFlat.new()
+	fill_style.bg_color = bar_color
+	fill_style.corner_radius_top_left    = 3
+	fill_style.corner_radius_top_right   = 3
+	fill_style.corner_radius_bottom_left = 3
+	fill_style.corner_radius_bottom_right = 3
+	health_bar.add_theme_stylebox_override("fill", fill_style)
+
+	# Ok ikonları
+	for child in arrows_container.get_children():
+		child.queue_free()
+	var max_arrows := total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND
+	for i in range(max_arrows):
+		arrows_container.add_child(_make_arrow_icon(i < current_arrows))
+
+	# Skor ve tur güncelle
+	if score_label:
+		score_label.text = _format_score(total_score)
+	if round_label:
+		round_label.text = "%d / %d" % [current_round, max_rounds]
+
+
+func _make_arrow_icon(active: bool) -> TextureRect:
+	var icon := TextureRect.new()
+	icon.texture = load("res://assets/arrowIcon.png") as Texture2D
+	icon.custom_minimum_size = Vector2(22, 22)
+	icon.expand_mode  = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.size_flags_vertical   = Control.SIZE_SHRINK_CENTER
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.modulate = Color(1, 1, 1, 1.0) if active else Color(0.3, 0.3, 0.32, 0.40)
+	return icon
+
+
+func _format_score(s: int) -> String:
+	var negative := s < 0
+	var str_s := str(abs(s))
+	var result := ""
+	var count := 0
+	for i in range(str_s.length() - 1, -1, -1):
+		if count > 0 and count % 3 == 0:
+			result = "." + result
+		result = str_s[i] + result
+		count += 1
+	return ("-" if negative else "") + result
+
+
+# ---------------------------------------------------------------------------
+# Ekran gösterme
+# ---------------------------------------------------------------------------
+func _show_round_complete_screen() -> void:
+	if not result_overlay:
+		return
+
+	result_overlay.visible = true
+	result_label.text = "%d. Runde abgeschlossen!" % current_round
+	result_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55))
+
+	var overlay_score = result_overlay.find_child("OverlayScore", true, false)
+	if overlay_score:
+		overlay_score.text = "Score: %s Pkt." % _format_score(total_score)
+
+	var primary = result_overlay.find_child("PrimaryButton", true, false)
+	if primary:
+		primary.text = "Weiter →"
+		if primary.pressed.is_connected(_restart_game):
+			primary.pressed.disconnect(_restart_game)
+		if not primary.pressed.is_connected(_next_round):
+			primary.pressed.connect(_next_round)
+
+
+func _show_final_win_screen() -> void:
+	if not result_overlay:
+		return
+
+	result_overlay.visible = true
+	result_label.text = "Alle Runden bestanden!\nGlückwunsch!"
+	result_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.2))
+
+	var overlay_score = result_overlay.find_child("OverlayScore", true, false)
+	if overlay_score:
+		overlay_score.text = "Finalscore: %s Pkt." % _format_score(total_score)
+
+	var primary = result_overlay.find_child("PrimaryButton", true, false)
+	if primary:
+		primary.text = "Neustarten"
+		if primary.pressed.is_connected(_next_round):
+			primary.pressed.disconnect(_next_round)
+		if not primary.pressed.is_connected(_restart_game):
+			primary.pressed.connect(_restart_game)
+
 
 func _show_result_screen(won: bool, message: String) -> void:
 	if not result_overlay:
@@ -193,15 +469,42 @@ func _show_result_screen(won: bool, message: String) -> void:
 
 	if won:
 		result_label.text = "Gewonnen!"
-		result_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55, 1.0))
+		result_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55))
 	else:
 		result_label.text = "Verloren!\n" + message
-		result_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45, 1.0))
+		result_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45))
 
-func _restart_game() -> void:
+	var overlay_score = result_overlay.find_child("OverlayScore", true, false)
+	if overlay_score:
+		overlay_score.text = "Score: %s Pkt." % _format_score(total_score)
+
+	var primary = result_overlay.find_child("PrimaryButton", true, false)
+	if primary:
+		primary.text = "Neustarten"
+		if primary.pressed.is_connected(_next_round):
+			primary.pressed.disconnect(_next_round)
+		if not primary.pressed.is_connected(_restart_game):
+			primary.pressed.connect(_restart_game)
+
+
+# ---------------------------------------------------------------------------
+# Navigasyon
+# ---------------------------------------------------------------------------
+func _next_round() -> void:
+	current_round += 1
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	get_tree().reload_current_scene()
 
+
+func _restart_game() -> void:
+	current_round = 1
+	total_score   = 0
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	get_tree().reload_current_scene()
+
+
 func _go_to_main_menu() -> void:
+	current_round = 1
+	total_score   = 0
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://MainMenu.tscn")

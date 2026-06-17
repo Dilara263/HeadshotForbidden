@@ -39,6 +39,12 @@ func _on_body_entered(body: Node) -> void:
 		hit_type = "apple"
 	elif body.name == "HeadHitbox" or body.is_in_group("hitbox_head"):
 		hit_type = "head"
+	elif body.name in ["LeftArmHitbox", "RightArmHitbox", "ArmHitbox"] \
+			or body.is_in_group("hitbox_arm"):
+		hit_type = "arm"
+	elif body.name in ["LeftLegHitbox", "RightLegHitbox", "LegHitbox"] \
+			or body.is_in_group("hitbox_leg"):
+		hit_type = "leg"
 	elif body.name == "BodyHitbox" or body.is_in_group("hitbox_body"):
 		hit_type = "body"
 

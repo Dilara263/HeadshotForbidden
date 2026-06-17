@@ -77,7 +77,7 @@ Ayarlar slider oynatıldıkça otomatik olarak /root/GameManager içine kaydedil
 
 Optionen panelinde × kapatma butonu vardır. Kapatınca ana menü butonları geri gelir.
 
-Spiel Starten artık ayrı bir “Los Geht’s” butonuna ihtiyaç duymaz; seçili ayarlarla direkt Main.tscn sahnesine geçer.
+Starten butonu seçili ayarlarla direkt Main.tscn sahnesine geçer. (Buton adı “Spiel Starten” → “Starten” olarak güncellendi — bkz. Update 17.06.2026)
 
 Main.tscn
 Ana oyun sahnesidir.
@@ -209,7 +209,7 @@ Menü görsel olarak kart/kutu formuna alındı.
 Optionen paneli gerçek ayar paneline dönüştürüldü.
 Ok sayısı, elma büyüklüğü ve adamın kaç gövde okunda öleceği slider ile ayarlanabilir hale geldi.
 Los Geht’s ara butonu kaldırıldı.
-Spiel Starten direkt seçili ayarlarla oyuna geçiyor.
+Starten butonu direkt seçili ayarlarla oyuna geçiyor.
 Game_Manager.gd Autoload/Singleton yapısına taşındı.
 Ayarlar artık gerçekten oyuna aktarılıyor.
 Oyun içi HUD eklendi:
@@ -255,16 +255,10 @@ Arrow.gd içinde environment/ground çarpınca _stick_to_target(body) çalışı
 Çok hızlı oklar için continuous_cd = true aktif mi?
 Gerekirse zemin çarpışması için body.name == "Ground" özel case olarak ayrıca ele alınmalı.
 
-2. Adam modeli ile hitbox/görüntü eşleşmiyor
-Şu an hitbox’lar çalışıyor ama görsel model ile collision hacimleri birebir oturmuyor olabilir.
+2. ✅ ÇÖZÜLDÜ — Adam modeli ile hitbox/görüntü eşleşmiyor
+HeadHitbox, BodyHitbox, LeftArmHitbox, RightArmHitbox, LeftLegHitbox, RightLegHitbox node’ları oluşturuldu ve modele yerleştirildi.
+Bölge bazlı vuruş sistemi (apple / head / arm / leg / body) Arrow.gd içinde aktif.
 
-Yapılacaklar:
-
-HeadHitbox küçültülecek ve gerçek kafa hizasına alınacak.
-BodyHitbox gerçek gövdeyi daha iyi kapsayacak.
-Adamın boyu/görsel ölçeği artırılacak.
-Elma konumu kafaya göre yeniden kalibre edilecek.
-+Ok collision shape’i küçültülerek haksız kafa vuruşları azaltılacak.
 3. Erkek / kadın hedef seçimi
 Opsiyonel özellik.
 
@@ -280,20 +274,15 @@ GameManager içinde:
 var selected_target_scene: String
 tutulabilir.
 
-4. Oyun hissi kalibrasyonu
-Ayarlanacak değerler:
+4. ✅ ÇÖZÜLDÜ — Oyun hissi kalibrasyonu (mesafe)
+Schussweite sistemi eklendi. 5 preset × 3 tur kombinasyonu `DISTANCE_PRESETS` sabitiyle yönetiliyor.
+Oyuncu menüden mesafeyi seçiyor; her tur hedef otomatik konumlanıyor.
+Mevcut varsayılan: Mittel → Tur 1: −9.0, Tur 2: −14.0, Tur 3: −20.0
 
-Ok hızı
-Ok gravity scale
-Hedef mesafesi
-Elma boyutu
-Kafa hitbox boyutu
-Gövde hitbox boyutu
-Önerilen başlangıç:
+Hâlâ açık:
+- Ok hızı (`shoot_power = 18.0`) ve gravity scale kalibrasyonu sürebilir.
+- Elma boyutu slider ile ayarlanabiliyor ama tur başına otomatik küçülme de var (×0.72, ×0.50).
 
-shoot_power = 18.0
-arrow gravity_scale = 1.6
-TargetMan z = -3.2 veya -4.0
 5. Vuruş geri bildirimi
 İleride eklenebilir:
 
@@ -302,7 +291,7 @@ Gövde vurulunca kırmızı flash
 Kafa vurulunca yasak uyarısı
 Can barı animasyonu
 Ok saplanma efekti
-Kazanma/kaybetme paneline daha iyi görsel tasarım
+
 6. VR kontrol tamamlama
 PC test modu çalışıyor. Gerçek VR tarafı için ileride:
 
@@ -350,3 +339,243 @@ Bunlar görünüyorsa temel sistem çalışıyor demektir. Bundan sonraki ana i�
 
 !!!Tespit Edilen Hata:
 	bazen ok atarken bir kez mause a tıklanmasına rağmen ok sayısı birden fazla azalıyor hata tekrar kontrol edilip düzeltilmeli
+
+-----------------------------------------------------------------------------------
+## Update 17.06.2026
+
+### Pause Menüsü Yeniden Tasarımı
+Pause menüsü sıfırdan görsel olarak yeniden tasarlandı. Tüm stil kodu `PlayerTest.gd` içinde `_ready()` sırasında runtime'da uygulanır.
+
+**Arka plan:**
+- Tam ekranı kaplayan yarı saydam siyah katman: `Color(0.0, 0.0, 0.0, 0.55)`
+- Menü elemanlarının üzerine oturduğu koyu kart (Panel): `Color(0.07, 0.08, 0.10, 0.96)`
+- Kartın üst kenarında turuncu vurgu bordürü (3 px) + köşe yarıçapı 10 px + gölge (shadow_size = 20)
+
+**Başlık:**
+- "PAUSE" yazısı, altın sarısı `Color(1.0, 0.85, 0.35)`, font 20 pt, kart içinde ortalı
+
+**Butonlar (260 × 46 px, font 15 pt):**
+
+| Buton       | Normal Renk              | Hover Rengi              |
+|-------------|--------------------------|--------------------------|
+| Weiter      | `Color(0.62, 0.28, 0.04)` | `Color(0.82, 0.40, 0.06)` |
+| Neustarten  | `Color(0.15, 0.17, 0.20)` | `Color(0.24, 0.27, 0.32)` |
+| Hauptmenü   | `Color(0.15, 0.17, 0.20)` | `Color(0.30, 0.12, 0.12)` |
+
+**Davranış:**
+- ESC → `_toggle_pause_menu()` → `pause_open` flag ile kontrol
+- Weiter: mouse yakalanır, menü kapanır, oyun devam eder
+- Neustarten: sahne yeniden yüklenir (`reload_current_scene`)
+- Hauptmenü: `MainMenu.tscn`'e geçilir, mouse serbest bırakılır
+
+---
+
+### Schussweite Seçeneği — "Can Sayısı" Sisteminin Kaldırılması
+Önceki versiyonda Optionen panelinde `ManHealthSlider` "Tod nach Körpertreffern" (kaç gövde vuruşunda ölür) ayarını kontrol ediyordu.
+
+Bu sistem **kaldırıldı** ve yerine **Schussweite (atış mesafesi)** seçeneği getirildi:
+
+- Slider artık `distance_preset` değişkenini (0–4) kontrol eder.
+- Can sistemi sabit `100 HP` üzerinden çalışır; gövde vuruşu random 25–30 HP, kol/bacak 15–20 HP düşürür.
+- Mesafe değerleri her tur için `DISTANCE_PRESETS` sabitinden okunur (bkz. Mesafe Sistemi tablosu).
+
+Slider etiketleri `DISTANCE_NAMES` dizisinden alınır:
+```gdscript
+const DISTANCE_NAMES: Array = ["Sehr kurz", "Kurz", "Mittel", "Lang", "Sehr lang"]
+```
+
+---
+
+### Ana Menü Arka Planı
+- `assets/main_menu_background.png` dosyası eklendi ve ana menüye tam ekran arka plan olarak uygulandı.
+- `TextureRect` ile `STRETCH_KEEP_ASPECT_COVERED` modu kullanıldı: resim en-boy oranı korunarak ekranı tamamen kaplar, kenarlar kırpılmaz.
+- `expand_mode = EXPAND_IGNORE_SIZE` ayarıyla boyut kısıtlaması devre dışı bırakıldı.
+- Root Control node'u `get_viewport().get_visible_rect().size` ile viewport boyutuna sabitlendi; bu sayede editördeki anchor sorunları runtime'da düzelir.
+- Arka plan ColorRect (koyu fallback rengi) hâlâ kodda bırakıldı — resim yüklenemezse devreye girer.
+
+### Ana Menü Yazı ve Buton Değişiklikleri
+- Başlık `"HEADSHOT FORBIDDEN"` rengi beyaza alındı ve koyu gölge (`shadow_offset 2px`) eklendi — arka plan resmi üzerinde her koşulda okunur.
+- Tagline `"Treffe den Apfel — nicht den Kopf"` de beyaz + gölgeyle görünür hale getirildi.
+- `"Spiel Starten"` butonu `"Starten"` olarak yeniden adlandırıldı.
+- Starten butonu rengi turuncudan **koyu yeşile** (`Color(0.15, 0.38, 0.18)`) çevrildi — doğa/çimen temasıyla uyumlu.
+- Hover rengi: `Color(0.22, 0.52, 0.25)`.
+
+### Ana Menü Seçenek Slider Sınırı
+- Ok sayısı slider'ının maksimum değeri **7**'ye çıkarıldı (`arrow_count_slider.max_value = 7`).
+- Minimum: 3, varsayılan: 5, adım: 1.
+
+---
+
+### Tur (Round) Sistemi
+Oyun 3 turdan oluşur. Her tur `current_round` ile takip edilir.
+
+```
+max_rounds = 3
+```
+
+Her turda iki şey değişir:
+
+| Tur | Elma Ölçeği (çarpan) | Ok Sayısı Değişimi |
+|-----|----------------------|--------------------|
+| 1   | ×1.00 (tam)          | Seçilen miktar      |
+| 2   | ×0.72 (küçük)        | −1 ok               |
+| 3   | ×0.50 (çok küçük)    | −2 ok               |
+
+Sabitleri (`Game_Manager.gd`):
+```gdscript
+const ARROWS_LOSS_PER_ROUND: int = 1
+const APPLE_SCALE_PER_ROUND: Array = [1.0, 0.72, 0.50]
+```
+
+Tur tamamlandığında (elma vuruldu) `_show_round_complete_screen()` açılır; "Weiter →" butonuyla bir sonraki tura geçilir.  
+3. tur tamamlanırsa `_show_final_win_screen()` açılır ve final skoru gösterilir.
+
+---
+
+### Mesafe (Schussweite) Sistemi
+Menüden seçilen "Schussweite" ayarı `distance_preset` değişkenine (0–4) kaydedilir.  
+Her preset için 3 tura ait mesafe değerleri aşağıdaki tabloda yer almaktadır (Z ekseni, negatif = uzak):
+
+| Preset       | Tur 1  | Tur 2  | Tur 3  |
+|--------------|--------|--------|--------|
+| Sehr kurz    | −4.0   | −6.0   | −8.0   |
+| Kurz         | −6.0   | −9.0   | −13.0  |
+| Mittel       | −9.0   | −14.0  | −20.0  |
+| Lang         | −13.0  | −20.0  | −28.0  |
+| Sehr lang    | −18.0  | −27.0  | −38.0  |
+
+Her tur başında `_apply_round_settings()` hem elma ölçeğini hem TargetMan Z pozisyonunu günceller.
+
+---
+
+### Skor / Puanlama Sistemi
+Skor turlar arası **birikimli** olarak `total_score` içinde tutulur.  
+Oyun yeniden başlarsa (`_restart_game`) sıfırlanır; tur geçişinde korunur.
+
+#### Pozitif Puan — Elma Vuruşu
+```
+APPLE_SCORE_BASE = 1000
+bonus = APPLE_SCORE_BASE × current_round
+```
+| Tur | Elma Puanı |
+|-----|------------|
+| 1   | +1.000     |
+| 2   | +2.000     |
+| 3   | +3.000     |
+
+#### Negatif Puan — Hasar Cezaları
+Her gövde veya kol/bacak vuruşu skoru düşürür. Skor sıfırın altına inebilir (eksi puan).
+
+```
+penalty = int(hasar_miktarı × ceza_çarpanı)
+total_score = total_score − penalty
+```
+
+| Vuruş Bölgesi | Hasar Aralığı    | Ceza Çarpanı | Tahmini Ceza   |
+|---------------|------------------|--------------|----------------|
+| Gövde (Body)  | 25.0 – 30.0 HP   | ×4.0         | −100 – −120 pkt |
+| Kol/Bacak     | 15.0 – 20.0 HP   | ×2.0         | −30 – −40 pkt   |
+
+#### Can Barı Renk Kodlaması (HUD)
+| Can Oranı   | Renk        |
+|-------------|-------------|
+| > %50       | Yeşil       |
+| %25 – %50   | Sarı        |
+| < %25       | Kırmızı     |
+
+#### Oyun Sonu Koşulları
+| Durum                              | Sonuç       | Mesaj               |
+|------------------------------------|-------------|---------------------|
+| Elma vuruldu (3. tur)              | Kazandın    | Final skor gösterilir |
+| Elma vuruldu (1. veya 2. tur)      | Tur geçişi  | "Weiter →" butonu   |
+| Kafa vuruldu                       | Kaybettin   | "Kopfschuss verboten!" |
+| Adam canı sıfırlandı               | Kaybettin   | "Der Mann ist tot!" |
+| Tüm oklar bitti, elma vurulmadı    | Kaybettin   | "Keine Pfeile mehr!" |
+
+#### Skor Formatlama
+Skor binlik noktalı Almanca formatta gösterilir. Negatif değerler `−` işaretiyle başlar.  
+Örnek: `1.250`, `-100`, `3.000`
+
+---
+
+### Hitbox Sistemi — Spesifikleştirilmiş Vuruş Bölgeleri
+`Arrow.gd` içindeki `_on_body_entered` fonksiyonu beş ayrı vuruş bölgesini tanır. Algılama hem `body.name` hem de `body.is_in_group()` ile çift katmanlı kontrol edilir:
+
+| Vuruş Tipi | Tanınan Node Adları                          | Grup Adı      | Etki                        |
+|------------|----------------------------------------------|---------------|-----------------------------|
+| `apple`    | `AppleHitbox`                                | `hitbox_apple`| Tur kazanıldı               |
+| `head`     | `HeadHitbox`                                 | `hitbox_head` | Anlık ölüm — oyun bitti     |
+| `arm`      | `LeftArmHitbox`, `RightArmHitbox`, `ArmHitbox` | `hitbox_arm`  | 15–20 HP hasar, ×2 ceza     |
+| `leg`      | `LeftLegHitbox`, `RightLegHitbox`, `LegHitbox` | `hitbox_leg`  | 15–20 HP hasar, ×2 ceza     |
+| `body`     | `BodyHitbox`                                 | `hitbox_body` | 25–30 HP hasar, ×4 ceza     |
+
+**Önemli:** Kollar ve bacaklar gövdeden ayrı değerlendirilir — daha düşük hasar ve daha düşük skor cezası alır. Bu sayede oyuncu "adam nereye vurursa eşit ceza" yerine gerçekçi bölge bazlı bir sistem deneyimler.
+
+**Ok saplanma:** Her vuruşta `_stick_to_target(body)` çağrılır — ok hedefe fiziksel olarak yapışır (linear/angular velocity sıfırlanır, parent body'ye reparent edilir).
+
+**Gecikme:** Kafa ve elma vuruşlarında oyuncunun oku görebilmesi için 0.8 saniyelik `await` uygulanır, sonra `handle_hit()` çağrılır.
+
+Hitbox'lar `TargetMan.tscn` içinde `StaticBody3D` olarak tanımlanmıştır. Ok üzerindeki `RigidBody3D.body_entered` sinyali bu static body'leri algılar.
+
+---
+
+### Çevre Dekorasyonu — Kenney Nature Kit
+`assets/kenney_nature-kit/` klasöründen GLB modelleri `EnvironmentSpawner.gd` ile sahneye dinamik olarak yerleştirilir.
+
+Toplam ~230 obje; ok koridoru (`|x| < 3.5`, `-42 < z < 2`) boş bırakılır.
+
+| Grup          | Adet | Ölçek Aralığı |
+|---------------|------|---------------|
+| Arka çam      | 42   | 3.5 – 6.5     |
+| Sol ağaçlar   | 28   | 3.5 – 6.5     |
+| Sağ ağaçlar   | 28   | 3.5 – 6.5     |
+| Hedef arkası  | 20   | 3.5 – 5.5     |
+| Kayalar       | 42   | 2.0 – 4.5     |
+| Çalılar       | 40   | 2.0 – 3.8     |
+| Kütükler      | 20   | 2.0 – 3.8     |
+| Mantarlar     | 24   | 1.8 – 3.0     |
+| Çiçekler      | 20   | 1.8 – 3.0     |
+
+`EnvironmentSpawner` node'u `Main.tscn` içinde `Node3D` altında bulunur ve `script = EnvironmentSpawner.gd` olarak atanmıştır.
+
+---
+
+### Çim Dokusu
+- Kullanılan dosya: `assets/grass_texture1.jpg`
+- `StandardMaterial3D` ile `Ground/MeshInstance3D`'e uygulanmıştır.
+- UV karo ayarı: `uv1_scale = Vector3(4500, 4500, 1)` — küçük ve sık çim görünümü için.
+- Import ayarı: `mipmaps/generate = true`
+
+---
+
+### Ok İkonu (HUD)
+- Dosya: `assets/arrowIcon.png`
+- HUD'da sol üst panelde, can barının altında `HBoxContainer` içinde sıralı ikon olarak gösterilir.
+- Aktif ok: tam opasite `Color(1, 1, 1, 1.0)`
+- Kullanılmış ok: soluk `Color(0.3, 0.3, 0.32, 0.40)`
+- Boyut: `22×22 px`, `STRETCH_KEEP_ASPECT_CENTERED`, mipmap aktif
+
+---
+
+### Bilinen Açık Sorunlar ve Geliştirilebilecek Tavsiyeler (17.06.2026 itibarıyla)
+
+#### Sorunlar
+
+- **Ok sayısı çift azalma:** Bazen bir tıklamada ok sayısı birden fazla azalıyor — kök neden henüz tespit edilmedi, incelenmeli.
+- **Tagline kırpılması:** Tagline metni küçük ekranlarda sağdan kesilebilir — offset genişliği `±320` yapıldı, izlenmeli.
+- **Gökyüzü texture sorunu:** `assets/skybox.png` dosyası PanoramaSkyMaterial olarak uygulandı ve görsel olarak güzel durdu; ancak harita içinde ortam ışığını bozdu (zemin ve modeller üzerinde hatalı renk tonlaması oluştu). Bu nedenle devre dışı bırakıldı, şu an varsayılan `ProceduralSkyMaterial` kullanılıyor. İleride custom ambient light ayarlarıyla tekrar denenebilir.
+- **Elma hitbox güvenilirliği:** Hitbox sistemi genel olarak çalışıyor olsa da elma hitbox'ı zaman zaman ok geçmesine rağmen tetiklenmiyor. Elma `AppleHitbox` node'unun collision shape boyutu ve Layer/Mask atamaları kontrol edilmeli.
+- **Bel bölgesi hitbox boşluğu:** Mankenin bel bölgesine yapılan vuruşlar bazen hiçbir hitbox'ı tetiklemiyor. `BodyHitbox` ile `LegHitbox` arasındaki dikey boşluk kapatılmalı veya ayrı bir `WaistHitbox` eklenebilir.
+- **Crosshair rotasyon kayması:** Mouse ile crosshair uzun süre hareket ettirildiğinde crosshair'in rotasyonunun kaydığı gözlemlendi. Kamera `rotate_x` / `rotate_y` birikiminden kaynaklanıyor olabilir — `rotation.x` clamp'i var ama `rotation.z` sıfırlanmıyor, incelenmeli.
+
+---
+
+#### Tavsiyeler ve Geliştirme Fikirleri
+
+- **Ek ok hedef tahtaları:** Manken dışında sahneye bir veya birden fazla klasik ok hedef tahtası (archery target) yerleştirilebilir. Bunlara isabet ekstra puan sağlar; ortaya, iç halkaya göre puan kademesi oluşturulabilir.
+- **Çevreye ok saplanma:** Atılan okların ağaç, kaya ve taş gibi çevre objelerine saplanabilmesi sağlanabilir. Şu an oklar yalnızca hitbox node'larına ve zemine saplanıyor. Çevre objeleri için `StaticBody3D` collision layer'ı ve Arrow.gd'de ek kontrol gerekir.
+- **Ara eğlence roundları:** Tur geçişlerinde (örneğin 1→2 arası) "bonus round" niyetine şişe vurma veya ok hedef tahtasına atış gibi mini bölümler eklenebilir. Bu roundlar normal can/ölüm sistemi dışında tutulup yalnızca ekstra puan kazandırabilir.
+- **Çimen texture seçeneği:** Farklı çimen görünümleri için iki adet beğenilen texture `assets/` klasöründe hazır bulunuyor: `grass_texture1.jpg` (şu an aktif, UV scale 4500×4500) ve `grass_texture.jpg`. İleride menüye "Boden" seçeneği eklenerek runtime'da değiştirilebilir hale getirilebilir.
+- **Ses efektleri:** Ok fırlatma, elma vuruşu, gövde isabet ve kafa vuruşu için ses efektleri henüz yok. `AudioStreamPlayer3D` ile pozisyonel ses eklenebilir.
+- **Skor tablosu / highscore:** Oyun şu an yalnızca o oturumun skorunu gösteriyor. `FileAccess` ile JSON'a yazılan basit bir highscore sistemi eklenebilir.
+- **VR entegrasyonu:** Oyun şu an PC test modunda çalışıyor. Gerçek VR deneyimi için OpenXR entegrasyonu tamamlanmalı: sağ controller trigger ile ok atma, sol elde yay tutma pozisyonu, controller orientation'dan ok yönü hesaplama, VR kamera yüksekliği kalibrasyonu ve OpenXR input map temizliği yapılmalı.

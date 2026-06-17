@@ -5,7 +5,8 @@
 [ext_resource type="PackedScene" uid="uid://ba831m88mg117" path="res://arrow.tscn" id="2_cm0pq"]
 [ext_resource type="PackedScene" uid="uid://c6560pe7e5qi7" path="res://assets/cool_bow/scene.gltf" id="3_fos0i"]
 [ext_resource type="Script" uid="uid://doqqifj27wmt2" path="res://Target_Man.gd" id="6_3dxm6"]
-
+[ext_resource type="Script" path="res://EnvironmentSpawner.gd" id="8_envspawn"]
+[ext_resource type="Texture2D" path="res://assets/grass_texture1.jpg" id="7_grass"]
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_fos0i"]
 
 [sub_resource type="Sky" id="Sky_3dxm6"]
@@ -18,7 +19,9 @@ tonemap_mode = 2
 ssao_enabled = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fos0i"]
-albedo_color = Color(0.15329069, 0.38574338, 0.17853737, 1)
+albedo_color = Color(1, 1, 1, 1)
+albedo_texture = ExtResource("7_grass")
+uv1_scale = Vector3(4500, 4500, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_3dxm6"]
 material = SubResource("StandardMaterial3D_fos0i")
@@ -66,6 +69,9 @@ mesh = SubResource("BoxMesh_3dxm6")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Ground" unique_id=1506250371]
 transform = Transform3D(50, 0, 0, 0, 1, 0, 0, 0, 50, 0, 0, 0)
 shape = SubResource("BoxShape3D_r0du0")
+
+[node name="EnvironmentSpawner" type="Node3D" parent="." unique_id=112233445]
+script = ExtResource("8_envspawn")
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=985267990]
 layer = 10

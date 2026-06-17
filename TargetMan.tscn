@@ -5,11 +5,11 @@
 [ext_resource type="PackedScene" uid="uid://8gu176t4skh1" path="res://assets/male_assets/scene.gltf" id="2_pvg2u"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_18yce"]
-radius = 0.13340808
+radius = 0.11639981
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_pvg2u"]
-radius = 0.35302734
-height = 2.6019287
+radius = 0.2133789
+height = 0.7373276
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_0xr2b"]
 radius = 0.048670787
@@ -57,6 +57,20 @@ _surfaces = [{
 blend_shape_mode = 0
 shadow_mesh = SubResource("ArrayMesh_qrk7d")
 
+[sub_resource type="BoxShape3D" id="BoxShape3D_pvg2u"]
+size = Vector3(0.6232319, 0.09550953, 0.3090515)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_0xr2b"]
+size = Vector3(0.8420105, 0.0725708, 0.30541992)
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_0xr2b"]
+radius = 0.109375
+height = 0.6862793
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_cb7a3"]
+radius = 0.068359375
+height = 0.8166504
+
 [node name="TargetMan" type="Node3D" unique_id=172127905]
 
 [node name="TargetMesh" type="MeshInstance3D" parent="." unique_id=808621065]
@@ -74,7 +88,7 @@ collision_layer = 8
 collision_mask = 4
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="BodyHitbox" unique_id=1482745839]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.031852007, 0.33944786, -0.7879356)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0128044635, 1.4060562, 0.046632707)
 shape = SubResource("CapsuleShape3D_pvg2u")
 
 [node name="AppleHitbox" type="StaticBody3D" parent="." unique_id=365151360 groups=["hitbox_apple"]]
@@ -89,11 +103,43 @@ shape = SubResource("SphereShape3D_0xr2b")
 [node name="apple_asset" parent="AppleHitbox" unique_id=630241150 instance=ExtResource("1_ftvbj")]
 transform = Transform3D(0.97334325, -0.22935328, 0, 0.22935328, 0.97334325, 0, 0, 0, 1, 0, 0, -0.002)
 
-[node name="redapple2301" parent="AppleHitbox/apple_asset" index="0" unique_id=2003563560]
+[node name="redapple2301" parent="AppleHitbox/apple_asset" index="0" unique_id=1227566837]
 material_override = SubResource("StandardMaterial3D_cb7a3")
 mesh = SubResource("ArrayMesh_k7r5e")
 
 [node name="Sketchfab_Scene" parent="." unique_id=1481090477 instance=ExtResource("2_pvg2u")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15536362, 0)
+
+[node name="RightArmHitbox" type="StaticBody3D" parent="." unique_id=422524732]
+collision_layer = 8
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RightArmHitbox" unique_id=225005880]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.53452843, 1.6317079, -0.07680929)
+shape = SubResource("BoxShape3D_pvg2u")
+
+[node name="LeftArmHitbox" type="StaticBody3D" parent="." unique_id=1365672618]
+collision_layer = 8
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LeftArmHitbox" unique_id=355231536]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.41939616, 1.6294487, -0.12194824)
+shape = SubResource("BoxShape3D_0xr2b")
+
+[node name="RightLegHitbox" type="StaticBody3D" parent="." unique_id=684808321]
+collision_layer = 8
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RightLegHitbox" unique_id=489504031]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.10413203, 0.6978095, -0.011682451)
+shape = SubResource("CapsuleShape3D_0xr2b")
+
+[node name="LeftLegHitbox" type="StaticBody3D" parent="." unique_id=60367214]
+collision_layer = 8
+collision_mask = 4
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LeftLegHitbox" unique_id=1519292911]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13039711, 0.6460284, 0.0999136)
+shape = SubResource("CapsuleShape3D_cb7a3")
 
 [editable path="AppleHitbox/apple_asset"]
