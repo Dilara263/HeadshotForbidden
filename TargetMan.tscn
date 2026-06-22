@@ -12,7 +12,7 @@ radius = 0.2133789
 height = 0.7373276
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_0xr2b"]
-radius = 0.048670787
+radius = 0.05037439
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cb7a3"]
 albedo_texture = ExtResource("2_0xr2b")
@@ -71,6 +71,10 @@ height = 0.6862793
 radius = 0.068359375
 height = 0.8166504
 
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_pvg2u"]
+height = 0.47156525
+radius = 0.24169922
+
 [node name="TargetMan" type="Node3D" unique_id=172127905]
 
 [node name="TargetMesh" type="MeshInstance3D" parent="." unique_id=808621065]
@@ -92,18 +96,18 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0128044635, 1.4060562, 0.04
 shape = SubResource("CapsuleShape3D_pvg2u")
 
 [node name="AppleHitbox" type="StaticBody3D" parent="." unique_id=365151360 groups=["hitbox_apple"]]
-transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 2, 0)
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, 0.020005643, 2, -0.004763216)
 collision_layer = 8
 collision_mask = 4
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="AppleHitbox" unique_id=967988793]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.008662321, 0.038645625, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.01197961, 0, -0.007666955)
 shape = SubResource("SphereShape3D_0xr2b")
 
 [node name="apple_asset" parent="AppleHitbox" unique_id=630241150 instance=ExtResource("1_ftvbj")]
 transform = Transform3D(0.97334325, -0.22935328, 0, 0.22935328, 0.97334325, 0, 0, 0, 1, 0, 0, -0.002)
 
-[node name="redapple2301" parent="AppleHitbox/apple_asset" index="0" unique_id=1227566837]
+[node name="redapple2301" parent="AppleHitbox/apple_asset" index="0" unique_id=1092889483]
 material_override = SubResource("StandardMaterial3D_cb7a3")
 mesh = SubResource("ArrayMesh_k7r5e")
 
@@ -141,5 +145,11 @@ collision_mask = 4
 [node name="CollisionShape3D" type="CollisionShape3D" parent="LeftLegHitbox" unique_id=1519292911]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13039711, 0.6460284, 0.0999136)
 shape = SubResource("CapsuleShape3D_cb7a3")
+
+[node name="WaistHitbox" type="StaticBody3D" parent="." unique_id=1979027604 groups=["hitbox_body"]]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WaistHitbox" unique_id=1384504910]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2338829, 0)
+shape = SubResource("CylinderShape3D_pvg2u")
 
 [editable path="AppleHitbox/apple_asset"]

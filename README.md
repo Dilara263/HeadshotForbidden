@@ -101,6 +101,7 @@ Node3D
 		ResumeButton
 		RestartButton
 		QuitButton
+  BullseyeTarget
 UI bir CanvasLayer’dır.
 PauseMenu oyun başında kapalıdır. ESC’ye basınca ekranın ortasında açılır.
 
@@ -147,6 +148,28 @@ CylinderShape3D
 Radius: 0.02 - 0.04
 Height: 0.7 - 1.4
 Büyük collision shape kafa vuruşlarını haksız kolaylaştırır.
+
+ArcheryTarget.tscn
+Ek hedef tahtası sistemidir. Klasik okçuluk hedefi mantığıyla çalışır ve isabetin merkeze yakınlığına göre farklı puanlar verir.
+
+İçerik:
+
+BullseyeTarget (Node3D)
+  Node
+  CenterHitbox
+	CollisionShape3D
+  InnerHitbox
+	CollisionShape3D
+  OuterHitbox
+	CollisionShape3D
+
+Gruplar / İsim Kontrolleri:
+CenterHitbox  -> target_center (Bullseye)
+InnerHitbox   -> target_inner (İç Halka)
+OuterHitbox   -> target_outer (Dış Halka)
+
+Hitbox’lar StaticBody3D olarak ayarlanmıştır. Bu sayede ok üzerindeki RigidBody3D.body_entered sinyaliyle temas algılanır.
+Önemli Not: Sistemin düzgün çalışması ve okların içinden geçmemesi için her bir Hitbox'ın (Center, Inner, Outer) sağ panelden Collision Layer ayarının Layer 4 (Target_Hitboxes) olarak seçili olduğundan emin olunmalıdır.
 
 Script Mimarisi
 Game_Manager.gd
@@ -383,7 +406,31 @@ Slider etiketleri `DISTANCE_NAMES` dizisinden alınır:
 ```gdscript
 const DISTANCE_NAMES: Array = ["Sehr kurz", "Kurz", "Mittel", "Lang", "Sehr lang"]
 ```
+-----------------------------------------------------------------------------------
+## Update 21.06.2026
 
+Bu güncelleme ile oyunun mekanikleri stabilize edilmiş, ses sistemi entegre edilmiş ve kritik vuruş algılama sorunları giderilmiştir.
+
+### Hata Gidermeler ve Stabilizasyon
+* **Atış Mekaniği:** Ok sayısının hatalı veya mükerrer azalmasına (çift azalma) neden olan tetikleme sorunu giderildi; atış döngüsü artık çok daha kararlı.
+* **Hitbox Güvenilirliği:** Elma (`AppleHitbox`) için vuruş toleransları ve `Layer/Mask` atamaları yeniden düzenlenerek "ok geçmesi" sorunu çözüldü.
+* **Vuruş Bölgesi Hassasiyeti:** Mankenin bel bölgesindeki vuruş boşluğu, hitbox sınırlarının optimize edilmesi ve vuruş bölgelerinin yeniden yapılandırılmasıyla giderildi; artık her temas tam geri bildirim veriyor.
+* **Arayüz (Crosshair) Stabilizasyonu:** Kamera rotasyon birikimi (drift) kaynaklı kaymalar giderildi; Z ekseni kilitlenerek nişan alma hassasiyeti kusursuzlaştırıldı.
+
+### Ses ve İşitsel Deneyim
+* **Konumsal Ses Sistemi:** Ok fırlatma, elma vuruşu, gövde isabet ve kafa vuruşu için `AudioStreamPlayer3D` entegrasyonu tamamlandı. Artık her isabet, 3D uzaydaki gerçek konumundan duyulabiliyor.
+
+### Geliştirmeler ve Yeni Yapılar
+* **Çevre Etkileşimi:** Okların ağaç, kaya ve zemin gibi çevre objelerine saplanabilmesi için `Collision Layer/Mask` sistemi kuruldu; doğa objeleri artık fiziksel olarak "saplanılabilir" hale getirildi.
+* **Kod Mimarisi:** `Game_Manager.gd` ve `Arrow.gd` üzerindeki vuruş mantığı temizlendi; grup ve isim tabanlı hibrit kontrol sistemiyle daha yönetilebilir bir yapıya geçildi.
+* **Yeni Hedef Sahnesi:** Projeye `TargetArchery.tscn` dahil edilerek hedef tahtası sistemi genişletildi.
+* **Skor / Highscore Sistemi:** Oturum bazlı skorun ötesine geçilerek, `FileAccess` (JSON) ile verilerin kalıcı olarak kaydedildiği bir Highscore sistemi eklendi.
+
+---
+
+### ⚠️ Devam Eden Geliştirme Notları
+* **TargetArchery.tscn Fizik:** Yeni eklenen hedef sahnemiz görsel olarak yerinde, ancak fiziksel algılama (çarpışma) üzerinde ince ayarlar devam ediyor.
+	* *Çözüm Notu:* `StaticBody3D` düğümünün `CollisionShape3D` bileşeninin `Disabled` olmadığından ve `Layer 4` ile eşleştiğinden emin olunmalıdır.
 ---
 
 ### Ana Menü Arka Planı
@@ -557,25 +604,17 @@ Toplam ~230 obje; ok koridoru (`|x| < 3.5`, `-42 < z < 2`) boş bırakılır.
 
 ---
 
-### Bilinen Açık Sorunlar ve Geliştirilebilecek Tavsiyeler (17.06.2026 itibarıyla)
+### Bilinen Sorunlar (Güncel)
 
-#### Sorunlar
-
-- **Ok sayısı çift azalma:** Bazen bir tıklamada ok sayısı birden fazla azalıyor — kök neden henüz tespit edilmedi, incelenmeli.
-- **Tagline kırpılması:** Tagline metni küçük ekranlarda sağdan kesilebilir — offset genişliği `±320` yapıldı, izlenmeli.
-- **Gökyüzü texture sorunu:** `assets/skybox.png` dosyası PanoramaSkyMaterial olarak uygulandı ve görsel olarak güzel durdu; ancak harita içinde ortam ışığını bozdu (zemin ve modeller üzerinde hatalı renk tonlaması oluştu). Bu nedenle devre dışı bırakıldı, şu an varsayılan `ProceduralSkyMaterial` kullanılıyor. İleride custom ambient light ayarlarıyla tekrar denenebilir.
-- **Elma hitbox güvenilirliği:** Hitbox sistemi genel olarak çalışıyor olsa da elma hitbox'ı zaman zaman ok geçmesine rağmen tetiklenmiyor. Elma `AppleHitbox` node'unun collision shape boyutu ve Layer/Mask atamaları kontrol edilmeli.
-- **Bel bölgesi hitbox boşluğu:** Mankenin bel bölgesine yapılan vuruşlar bazen hiçbir hitbox'ı tetiklemiyor. `BodyHitbox` ile `LegHitbox` arasındaki dikey boşluk kapatılmalı veya ayrı bir `WaistHitbox` eklenebilir.
-- **Crosshair rotasyon kayması:** Mouse ile crosshair uzun süre hareket ettirildiğinde crosshair'in rotasyonunun kaydığı gözlemlendi. Kamera `rotate_x` / `rotate_y` birikiminden kaynaklanıyor olabilir — `rotation.x` clamp'i var ama `rotation.z` sıfırlanmıyor, incelenmeli.
+- **Tagline kırpılması:** Tagline metni küçük ekranlarda sağdan kesilebilir — offset genişliği `±320` yapıldı, farklı çözünürlüklerde izlenmeli.
+- **Gökyüzü texture sorunu:** `assets/skybox.png` dosyası PanoramaSkyMaterial olarak uygulandığında ortam ışığını bozduğu (zemin ve modeller üzerinde hatalı renk tonlaması oluşturduğu) için devre dışı bırakıldı. Şu an varsayılan `ProceduralSkyMaterial` kullanılıyor, custom ambient light ayarlarıyla tekrar denenebilir.
+- **TargetArchery.tscn Fizik Algılaması:** Yeni eklenen hedef tahtası sahnesi görsel olarak yerinde ancak fizik motoru tarafından "çarpışılabilir" olarak tam algılanamıyor. `StaticBody3D` ve `CollisionShape3D` mask/layer ayarlarının incelenmesi gerekiyor.
 
 ---
 
-#### Tavsiyeler ve Geliştirme Fikirleri
+### Tavsiyeler ve Geliştirme Fikirleri
 
-- **Ek ok hedef tahtaları:** Manken dışında sahneye bir veya birden fazla klasik ok hedef tahtası (archery target) yerleştirilebilir. Bunlara isabet ekstra puan sağlar; ortaya, iç halkaya göre puan kademesi oluşturulabilir.
-- **Çevreye ok saplanma:** Atılan okların ağaç, kaya ve taş gibi çevre objelerine saplanabilmesi sağlanabilir. Şu an oklar yalnızca hitbox node'larına ve zemine saplanıyor. Çevre objeleri için `StaticBody3D` collision layer'ı ve Arrow.gd'de ek kontrol gerekir.
-- **Ara eğlence roundları:** Tur geçişlerinde (örneğin 1→2 arası) "bonus round" niyetine şişe vurma veya ok hedef tahtasına atış gibi mini bölümler eklenebilir. Bu roundlar normal can/ölüm sistemi dışında tutulup yalnızca ekstra puan kazandırabilir.
-- **Çimen texture seçeneği:** Farklı çimen görünümleri için iki adet beğenilen texture `assets/` klasöründe hazır bulunuyor: `grass_texture1.jpg` (şu an aktif, UV scale 4500×4500) ve `grass_texture.jpg`. İleride menüye "Boden" seçeneği eklenerek runtime'da değiştirilebilir hale getirilebilir.
-- **Ses efektleri:** Ok fırlatma, elma vuruşu, gövde isabet ve kafa vuruşu için ses efektleri henüz yok. `AudioStreamPlayer3D` ile pozisyonel ses eklenebilir.
-- **Skor tablosu / highscore:** Oyun şu an yalnızca o oturumun skorunu gösteriyor. `FileAccess` ile JSON'a yazılan basit bir highscore sistemi eklenebilir.
-- **VR entegrasyonu:** Oyun şu an PC test modunda çalışıyor. Gerçek VR deneyimi için OpenXR entegrasyonu tamamlanmalı: sağ controller trigger ile ok atma, sol elde yay tutma pozisyonu, controller orientation'dan ok yönü hesaplama, VR kamera yüksekliği kalibrasyonu ve OpenXR input map temizliği yapılmalı.
+- **Yay Hareket Mekaniği (Sway/Bobbing):** Mouse hareketlerine veya karakterin nefes almasına bağlı olarak yayın ekranda sağa, sola, aşağı ve yukarı doğru hafifçe hareket etmesini (sway) sağlayacak bir mekanik eklenebilir. Bu detay, nişan alma hissiyatını çok daha doğal ve gerçekçi kılacaktır.
+- **Ara Eğlence Roundları:** Tur geçişlerinde (örneğin 1→2 arası) "bonus round" niyetine şişe vurma veya hareketli ok hedef tahtasına atış gibi mini bölümler eklenebilir. Bu roundlar normal can/ölüm sistemi dışında tutulup yalnızca ekstra puan kazandırabilir.
+- **Çimen Texture Seçeneği:** Farklı çimen görünümleri için iki adet beğenilen texture `assets/` klasöründe hazır bulunuyor (`grass_texture1.jpg` ve `grass_texture.jpg`). İleride menüye "Boden" seçeneği eklenerek zemin dokusu runtime'da değiştirilebilir hale getirilebilir.
+- **VR Entegrasyonunu Tamamlama:** Oyun şu an PC test modunda kusursuz çalışıyor. Gerçek VR deneyimi için OpenXR entegrasyonu tamamlanmalı: sağ controller trigger ile ok atma, sol elde yay tutma pozisyonu, controller orientation'dan ok yönü hesaplama, VR kamera yüksekliği kalibrasyonu ve OpenXR input map temizliği yapılmalı.

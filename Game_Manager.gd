@@ -28,6 +28,9 @@ const DISTANCE_PRESETS: Array = [
 
 # --- Skor sistemi (turlar arası kalıcı) ---
 var total_score: int = 0
+var high_score: int = 0      
+var last_score: int = 0      
+const SAVE_PATH := "user://highscore.json"
 const APPLE_SCORE_BASE:  int = 1000   # her turda current_round ile çarpılır
 const DAMAGE_PENALTY_BODY: float = 4.0  # hasar * bu çarpan = eksi puan
 const DAMAGE_PENALTY_LIMB: float = 2.0
@@ -43,6 +46,8 @@ var result_label: Label
 var crosshair_node: Control
 var arrows_root: Control   # sağ alt ok paneli
 
+func _ready() -> void:
+	load_highscore()
 
 func setup_game() -> void:
 	man_health = 100.0
@@ -103,7 +108,17 @@ func handle_hit(hit_type: String) -> void:
 			_deal_damage(randf_range(25.0, 30.0), DAMAGE_PENALTY_BODY)
 		"arm", "leg":
 			_deal_damage(randf_range(15.0, 20.0), DAMAGE_PENALTY_LIMB)
-
+		"target_center":
+			_add_bonus_score(1000, "BULLSEYE!")
+		"target_inner":
+			_add_bonus_score(500, "Guter Schuss!")
+		"target_outer":
+			_add_bonus_score(100, "Getroffen!")
+			
+func _add_bonus_score(points: int, message: String) -> void:
+	total_score += points
+	_update_hud()
+	print(message + " | +" + str(points) + " Pkt | Yeni Score: " + str(total_score))
 
 func _deal_damage(amount: float, penalty_mult: float) -> void:
 	man_health = max(man_health - amount, 0.0)
@@ -136,6 +151,7 @@ func game_over(won: bool, message: String = "") -> void:
 		return
 
 	game_finished = true
+	check_and_save_highscore()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_hide_crosshair()
 	_show_result_screen(won, message)
@@ -441,6 +457,8 @@ func _show_round_complete_screen() -> void:
 
 
 func _show_final_win_screen() -> void:
+	check_and_save_highscore()
+	
 	if not result_overlay:
 		return
 
@@ -508,3 +526,40 @@ func _go_to_main_menu() -> void:
 	total_score   = 0
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://MainMenu.tscn")
+
+# ---------------------------------------------------------------------------
+# Highscore Kayıt Sistemi
+# ---------------------------------------------------------------------------
+func check_and_save_highscore() -> void:
+	last_score = total_score
+	if total_score > high_score:
+		high_score = total_score
+		print("YENİ REKOR! ", high_score)
+	save_highscore()
+
+func save_highscore() -> void:
+	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if file:
+		var data = {
+			"highscore": high_score,
+			"last_score": last_score
+		}
+		file.store_string(JSON.stringify(data))
+		file.close()
+
+func load_highscore() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
+		if file:
+			var content = file.get_as_text()
+			file.close()
+			
+			var json = JSON.new()
+			if json.parse(content) == OK:
+				var data = json.get_data()
+				if typeof(data) == TYPE_DICTIONARY:
+					if data.has("highscore"):
+						high_score = int(data["highscore"])
+					if data.has("last_score"):
+						last_score = int(data["last_score"])
+					print("Rekor yüklendi. High: ", high_score, " Last: ", last_score)

@@ -14,6 +14,8 @@ var apple_value_label:    Label
 var distance_value_label: Label
 var close_options_button: Button
 var tagline_label: Label
+var highscore_label: Label # <-- BUNU EKLE
+
 
 const DISTANCE_NAMES: Array = ["Sehr kurz", "Kurz", "Mittel", "Lang", "Sehr lang"]
 
@@ -47,6 +49,7 @@ func _ready() -> void:
 	_setup_buttons()
 	_setup_options_ui()
 	_setup_sliders()
+	_setup_highscore_label()
 
 	difficulty_panel.visible = false
 	menu_buttons.visible     = true
@@ -282,6 +285,8 @@ func _close_options_panel() -> void:
 	title.visible            = true
 	if tagline_label:
 		tagline_label.visible = true
+	if highscore_label:            
+		highscore_label.visible = true
 
 
 func _on_start_pressed() -> void:
@@ -295,7 +300,38 @@ func _on_settings_pressed() -> void:
 	title.visible            = false
 	if tagline_label:
 		tagline_label.visible = false
+	if highscore_label:           
+		highscore_label.visible = false
 
 
 func _on_exit_pressed() -> void:
 	get_tree().quit()
+	
+
+# ---------------------------------------------------------------------------
+# Skor Görünümü (Highscore & Last Score)
+# ---------------------------------------------------------------------------
+func _setup_highscore_label() -> void:
+	highscore_label = Label.new()
+	highscore_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	highscore_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	highscore_label.add_theme_font_size_override("font_size", 15)
+	highscore_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35, 1.0))
+	highscore_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
+	highscore_label.add_theme_constant_override("shadow_offset_x", 1)
+	highscore_label.add_theme_constant_override("shadow_offset_y", 1)
+	highscore_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	
+	highscore_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	highscore_label.offset_left   = -250
+	highscore_label.offset_top    = -94  
+	highscore_label.offset_right  =  250
+	highscore_label.offset_bottom = -70
+	
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		highscore_label.text = "LETZTER SCORE: " + str(gm.last_score) + "   |   HIGHSCORE: " + str(gm.high_score)
+	else:
+		highscore_label.text = "LETZTER SCORE: 0   |   HIGHSCORE: 0"
+		
+	add_child(highscore_label)

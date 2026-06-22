@@ -4,9 +4,12 @@
 [ext_resource type="Script" uid="uid://bxdhimjc7ftja" path="res://PlayerTest.gd" id="1_r0du0"]
 [ext_resource type="PackedScene" uid="uid://ba831m88mg117" path="res://arrow.tscn" id="2_cm0pq"]
 [ext_resource type="PackedScene" uid="uid://c6560pe7e5qi7" path="res://assets/cool_bow/scene.gltf" id="3_fos0i"]
+[ext_resource type="AudioStream" uid="uid://fvrlbb2jcpve" path="res://djartmusic-arrow-swish_03-306040.mp3" id="3_trn2v"]
 [ext_resource type="Script" uid="uid://doqqifj27wmt2" path="res://Target_Man.gd" id="6_3dxm6"]
-[ext_resource type="Script" path="res://EnvironmentSpawner.gd" id="8_envspawn"]
-[ext_resource type="Texture2D" path="res://assets/grass_texture1.jpg" id="7_grass"]
+[ext_resource type="Texture2D" uid="uid://dxv0af1iawwnj" path="res://assets/grass_texture1.jpg" id="7_grass"]
+[ext_resource type="Script" uid="uid://cquphk2y4or6l" path="res://EnvironmentSpawner.gd" id="8_envspawn"]
+[ext_resource type="PackedScene" uid="uid://bl2ql6mdj1601" path="res://ArcheryTarget.tscn" id="9_03owx"]
+
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_fos0i"]
 
 [sub_resource type="Sky" id="Sky_3dxm6"]
@@ -19,7 +22,6 @@ tonemap_mode = 2
 ssao_enabled = true
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_fos0i"]
-albedo_color = Color(1, 1, 1, 1)
 albedo_texture = ExtResource("7_grass")
 uv1_scale = Vector3(4500, 4500, 1)
 
@@ -40,6 +42,9 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.048328936, 1.3677341, 0.299
 
 [node name="ArrowSpawn" type="Marker3D" parent="XROrigin3D/XRCamera3D" unique_id=290744613]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.00030386448)
+
+[node name="ShootSound" type="AudioStreamPlayer3D" parent="XROrigin3D/XRCamera3D/ArrowSpawn" unique_id=1429679249]
+stream = ExtResource("3_trn2v")
 
 [node name="RightHand_Arrow" type="XRController3D" parent="XROrigin3D" unique_id=1184623487]
 tracker = &"right_hand"
@@ -77,6 +82,7 @@ script = ExtResource("8_envspawn")
 layer = 10
 
 [node name="PauseMenu" type="Control" parent="UI" unique_id=1872882789]
+process_mode = 3
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -114,3 +120,5 @@ text = "Neustarten"
 [node name="QuitButton" type="Button" parent="UI/PauseMenu/VBoxContainer" unique_id=1817289877]
 layout_mode = 2
 text = "Hauptmenü"
+
+[node name="BullseyeTarget" parent="." unique_id=542751958 instance=ExtResource("9_03owx")]

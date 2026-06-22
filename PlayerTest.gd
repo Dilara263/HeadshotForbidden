@@ -119,8 +119,9 @@ func _input(event: InputEvent) -> void:
 		$XRCamera3D.rotate_y(deg_to_rad(-event.relative.x * 0.1))
 		$XRCamera3D.rotate_x(deg_to_rad(-event.relative.y * 0.1))
 		$XRCamera3D.rotation.x = clamp($XRCamera3D.rotation.x, deg_to_rad(-60), deg_to_rad(60))
-
-	if event.is_action_pressed("shoot") or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		$XRCamera3D.rotation.z = 0.0
+		
+	if event.is_action_pressed("shoot") or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed):
 		_fire_arrow()
 
 func _toggle_pause_menu() -> void:
@@ -170,6 +171,10 @@ func _fire_arrow() -> void:
 
 	if has_node("/root/GameManager"):
 		get_node("/root/GameManager").arrow_fired()
+			
+		# Sesi çal
+	if has_node("XRCamera3D/ArrowSpawn/ShootSound"):
+		$XRCamera3D/ArrowSpawn/ShootSound.play()
 
 
 func _btn_style(col: Color) -> StyleBoxFlat:

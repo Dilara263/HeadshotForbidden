@@ -1,0 +1,50 @@
+[gd_scene format=3 uid="uid://bl2ql6mdj1601"]
+
+[ext_resource type="PackedScene" uid="uid://cxpaelfofkyof" path="res://assets/Bullseye Target.glb" id="1_e6k8f"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_e6k8f"]
+height = 0.23181152
+radius = 0.03564453
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_umfxs"]
+height = 0.023773193
+radius = 0.068359375
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_q8sxw"]
+height = 0.049682617
+radius = 0.095214844
+
+[node name="BullseyeTarget" unique_id=542751958 instance=ExtResource("1_e6k8f")]
+transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -2, 1, -5)
+
+[node name="Node" parent="." index="0" unique_id=635909163]
+transform = Transform3D(0.941735, 0, -0.33635572, 0, 1, 0, 0.33635572, 0, 0.941735, -0.0005493164, 0, -0.00012207031)
+layers = 128
+
+[node name="CenterHitbox" type="StaticBody3D" parent="." index="1" unique_id=518396344 groups=["target_center"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.006652832, 0, -0.0101623535)
+collision_layer = 8
+collision_mask = 0
+collision_priority = 10.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="CenterHitbox" index="0" unique_id=2003955143]
+transform = Transform3D(0.6454515, -0.44022968, -0.6241719, 0.38334075, -0.5201069, 0.7632421, -0.66063803, -0.73190624, -0.16694593, 0.5245264, 0.54813904, 0.8754106)
+shape = SubResource("CylinderShape3D_e6k8f")
+
+[node name="InnerHitbox" type="StaticBody3D" parent="." index="2" unique_id=365477637 groups=["target_inner"]]
+collision_layer = 8
+collision_mask = 0
+collision_priority = 10.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InnerHitbox" index="0" unique_id=1082023615]
+transform = Transform3D(0.7765976, 0.42018566, -0.4694038, -0.6025248, 0.7130029, -0.35859463, 0.18400997, 0.56131124, 0.8068888, 0.66643095, 0.7220678, 1.1130657)
+shape = SubResource("CylinderShape3D_umfxs")
+
+[node name="OuterHitbox" type="StaticBody3D" parent="." index="3" unique_id=1023685212 groups=["target_outer"]]
+collision_layer = 8
+collision_mask = 0
+collision_priority = 10.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="OuterHitbox" index="0" unique_id=491671754]
+transform = Transform3D(0.83696216, 0.4413895, -0.3235272, -0.5249279, 0.48033887, -0.7026558, -0.15474224, 0.75792485, 0.63372314, 0.65753174, 0.7188953, 1.0981216)
+shape = SubResource("CylinderShape3D_q8sxw")

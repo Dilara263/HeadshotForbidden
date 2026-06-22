@@ -157,3 +157,20 @@ func _place(model: String, x: float, z: float, sc: float, rot_y: float) -> void:
 	node.scale    = Vector3(sc, sc, sc)
 	node.rotation.y = rot_y
 	add_child(node)
+	_add_physics_to_model(node)
+	
+# --- BURASI KOMPLE YENİ EKLENDİ ---
+func _add_physics_to_model(current_node: Node) -> void:
+	# Eğer bu düğüm bir 3D Görsel ise, otomatik çarpışma (hitbox) oluştur
+	if current_node is MeshInstance3D:
+		current_node.create_trimesh_collision()
+		
+		# Otomatik oluşturulan bu fiziği bul ve Layer 1 (Çevre) olarak ayarla
+		for child in current_node.get_children():
+			if child is StaticBody3D:
+				child.collision_layer = 1
+				child.collision_mask = 1 
+	
+	# Eğer modelin içinde başka alt modeller varsa onları da tara (Döngü)
+	for child in current_node.get_children():
+		_add_physics_to_model(child)
