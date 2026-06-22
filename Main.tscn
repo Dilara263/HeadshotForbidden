@@ -4,7 +4,7 @@
 [ext_resource type="Script" uid="uid://bxdhimjc7ftja" path="res://PlayerTest.gd" id="1_r0du0"]
 [ext_resource type="PackedScene" uid="uid://ba831m88mg117" path="res://arrow.tscn" id="2_cm0pq"]
 [ext_resource type="PackedScene" uid="uid://c6560pe7e5qi7" path="res://assets/cool_bow/scene.gltf" id="3_fos0i"]
-[ext_resource type="AudioStream" uid="uid://fvrlbb2jcpve" path="res://djartmusic-arrow-swish_03-306040.mp3" id="3_trn2v"]
+[ext_resource type="AudioStream" uid="uid://fvrlbb2jcpve" path="res://assets/djartmusic-arrow-swish_03-306040.mp3" id="3_trn2v"]
 [ext_resource type="Script" uid="uid://doqqifj27wmt2" path="res://Target_Man.gd" id="6_3dxm6"]
 [ext_resource type="Texture2D" uid="uid://dxv0af1iawwnj" path="res://assets/grass_texture1.jpg" id="7_grass"]
 [ext_resource type="Script" uid="uid://cquphk2y4or6l" path="res://EnvironmentSpawner.gd" id="8_envspawn"]
