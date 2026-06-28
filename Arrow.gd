@@ -3,19 +3,22 @@ extends RigidBody3D
 var is_flying: bool = true
 var already_hit := false
 
+const WOOD_IMPACT_SFX := preload("res://assets/dennish18-arrow-wood-impact-146418.mp3")
+const BODY_IMPACT_SFX := preload("res://assets/dennish18-arrow-body-impact-146419.mp3")
+
 func _ready() -> void:
 	contact_monitor = true
 	max_contacts_reported = 8
-# Ok Layer 3'te olmalı
-	collision_layer = 4 # (Binary olarak 3. bit = 4)
-	# Layer 4'ü görmek istiyorsak, 2'nin 3. kuvveti olan 8'i maske olarak vermeliyiz
-	collision_mask = 1 | 8  # Eğer zemin (1) ve hedef (4. katman/8) ise bu doğru. 
+	# Der Pfeil muss auf Layer 3 liegen.
+	collision_layer = 4
+	# Layer 4 entspricht dem Maskenwert 8; Layer 1 bleibt fuer die Umgebung aktiv.
+	collision_mask = 1 | 8
 
 	if not body_entered.is_connected(_on_body_entered):
 		body_entered.connect(_on_body_entered)
 
-	print("Arrow ready. mask=", collision_mask)
-	print("Ok Layer: ", collision_layer, " Ok Mask: ", collision_mask)
+	print("Pfeil bereit. Maske=", collision_mask)
+	print("Pfeil-Layer: ", collision_layer, " Pfeil-Maske: ", collision_mask)
 	
 func _physics_process(_delta: float) -> void:
 	if is_flying and linear_velocity.length() > 0.1:
@@ -31,16 +34,13 @@ func _on_body_entered(body: Node) -> void:
 		return
 	already_hit = true
 
-	# OKUN ÇARPTIĞI ŞEYİN KENDİSİNE VEYA EBEVEYNİNE BAKALIM
-	var target = body
-	if not target.get_groups() and target.get_parent():
-		target = target.get_parent() # Eğer gövdenin grubu yoksa bir üstüne bak!
+	var target := _resolve_hit_target(body)
 
-	print("Arrow collided with: ", target.name, " groups=", target.get_groups())
+	print("Pfeil kollidiert mit: ", target.name, " Gruppen=", target.get_groups())
 
 	var hit_type := ""
 
-	# DİKKAT: Artık 'body' yerine 'target' değişkenini kontrol ediyoruz!
+	# Ab hier wird das aufgeloeste Ziel statt des rohen Body-Nodes geprueft.
 	if target.name == "AppleHitbox" or target.is_in_group("hitbox_apple"):
 		hit_type = "apple"
 		if has_node("SfxApple"): $SfxApple.play()
@@ -71,9 +71,13 @@ func _on_body_entered(body: Node) -> void:
 		
 	elif target.is_in_group("target_outer"):
 		hit_type = "target_outer"
+	elif target.is_in_group("dynamic_target"):
+		_hit_dynamic_target(target)
+		return
 
 	if hit_type != "":
-		# Okun saplanması orijinal gövdeye (body) yapılmalı, o yüzden burası 'body' kalıyor
+		# Das Feststecken nutzt den urspruenglichen Body, damit der Pfeil korrekt haften bleibt.
+		_spawn_impact_fx("target", global_position)
 		_stick_to_target(body) 
 		if has_node("/root/GameManager"):
 			if hit_type == "head" or hit_type == "apple":
@@ -83,15 +87,144 @@ func _on_body_entered(body: Node) -> void:
 
 		return
 
+	var impact_kind := _get_impact_kind(body)
+	_play_world_impact_sfx(impact_kind)
+	_spawn_impact_fx(impact_kind, global_position)
 	_stick_to_target(body)
 
-func _stick_to_target(target: Node3D) -> void:
+func _resolve_hit_target(body: Node) -> Node:
+	var current := body
+	while current:
+		if current.is_in_group("hitbox_apple") \
+				or current.is_in_group("hitbox_head") \
+				or current.is_in_group("hitbox_body") \
+				or current.is_in_group("hitbox_arm") \
+				or current.is_in_group("hitbox_leg") \
+				or current.is_in_group("target_center") \
+				or current.is_in_group("target_inner") \
+				or current.is_in_group("target_outer") \
+				or current.is_in_group("dynamic_target"):
+			return current
+		current = current.get_parent()
+
+	return body
+
+func _get_impact_kind(body: Node) -> String:
+	var current := body
+	while current:
+		if current.has_meta("impact_kind"):
+			return str(current.get_meta("impact_kind"))
+		if current.is_in_group("impact_wood"):
+			return "wood"
+		if current.is_in_group("impact_stone"):
+			return "stone"
+		current = current.get_parent()
+	return "ground"
+
+func _hit_dynamic_target(target: Node) -> void:
+	var target_3d := target as Node3D
+	var hit_position := global_position
+	var score := 250
+	var label := "Ziel"
+
+	if target.has_meta("score"):
+		score = int(target.get_meta("score"))
+	if target.has_meta("label"):
+		label = str(target.get_meta("label"))
+
+	_play_world_impact_sfx("target")
+	_spawn_impact_fx("target", hit_position)
+
 	is_flying = false
 	freeze = true
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").award_dynamic_target(score, label, hit_position)
+
+	if target_3d and is_instance_valid(target_3d):
+		target_3d.queue_free()
+	queue_free()
+
+func _play_world_impact_sfx(kind: String) -> void:
+	var stream: AudioStream = BODY_IMPACT_SFX
+	if kind == "wood":
+		stream = WOOD_IMPACT_SFX
+
+	var player := AudioStreamPlayer3D.new()
+	player.name = "ImpactSfx"
+	player.stream = stream
+	player.volume_db = -4.0 if kind == "stone" else -2.0
+	player.pitch_scale = randf_range(0.88, 1.08)
+	get_tree().current_scene.add_child(player)
+	player.global_position = global_position
+	player.finished.connect(player.queue_free)
+	player.play()
+
+func _spawn_impact_fx(kind: String, hit_position: Vector3) -> void:
+	var scene := get_tree().current_scene
+	if not scene:
+		return
+
+	var colors := [Color(0.62, 0.48, 0.30), Color(0.36, 0.23, 0.12)]
+	var piece_count := 9
+	if kind == "stone":
+		colors = [Color(0.44, 0.43, 0.40), Color(0.22, 0.22, 0.23)]
+		piece_count = 7
+	elif kind == "target":
+		colors = [Color(1.0, 0.52, 0.08), Color(0.35, 0.95, 1.0)]
+		piece_count = 12
+	elif kind == "ground":
+		colors = [Color(0.45, 0.36, 0.25), Color(0.25, 0.21, 0.16)]
+
+	var forward := -global_transform.basis.z.normalized()
+	for i in range(piece_count):
+		var chip := MeshInstance3D.new()
+		chip.name = "ImpactChip"
+
+		var mesh := BoxMesh.new()
+		var chip_size := randf_range(0.025, 0.07)
+		mesh.size = Vector3(chip_size, chip_size, chip_size)
+		chip.mesh = mesh
+
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = colors[randi() % colors.size()]
+		mat.roughness = 0.9
+		chip.material_override = mat
+
+		var scatter := Vector3(randf_range(-1.0, 1.0), randf_range(0.15, 1.0), randf_range(-1.0, 1.0)).normalized()
+		var target_position := hit_position + forward * randf_range(0.05, 0.22) + scatter * randf_range(0.12, 0.45)
+		chip.rotation = Vector3(randf(), randf(), randf()) * TAU
+		scene.add_child(chip)
+		chip.global_position = hit_position
+
+		var tween := chip.create_tween()
+		tween.set_parallel(true)
+		tween.tween_property(chip, "global_position", target_position, randf_range(0.28, 0.46)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(chip, "scale", Vector3.ZERO, randf_range(0.32, 0.55)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.finished.connect(chip.queue_free)
+
+func _stick_to_target(target: Node) -> void:
+	is_flying = false
+	freeze = true
+	linear_velocity = Vector3.ZERO
+	angular_velocity = Vector3.ZERO
+
 	var forward = -global_transform.basis.z.normalized()
-	# Oku biraz ileri it
+	# Den Pfeil leicht nach vorne schieben.
 	global_position += forward * 0.25
-	call_deferred("reparent", target)
-	
+	var stuck_transform := global_transform
+
+	# Laufzeitschutz gegen ungueltige Ziel-Nodes.
+	if target and is_instance_valid(target) and target is Node3D:
+		var target_3d := target as Node3D
+		# Reparenting wird deferred ausgefuehrt; danach wird die globale Pose wiederhergestellt.
+		call_deferred("_reparent_stuck_arrow", target_3d, stuck_transform)
+
+func _reparent_stuck_arrow(target: Node3D, stuck_transform: Transform3D) -> void:
+	if target == null or not is_instance_valid(target):
+		return
+
+	reparent(target, true)
+	global_transform = stuck_transform

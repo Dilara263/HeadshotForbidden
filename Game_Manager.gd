@@ -1,15 +1,15 @@
 extends Node
 
-# --- Menüden gelen ayarlar ---
+# --- Einstellungen aus dem Menü ---
 var total_arrows: int = 5
 var current_arrows: int = 5
 var target_apple_size: float = 1.0
 
-# --- Can sistemi ---
+# --- Gesundheitssystem ---
 var man_health: float = 100.0
 var game_finished := false
 
-# --- Tur sistemi ---
+# --- Rundensystem ---
 var current_round: int = 1
 var max_rounds: int = 3
 
@@ -26,16 +26,16 @@ const DISTANCE_PRESETS: Array = [
 	[-18.0,-27.0, -38.0],   # Sehr lang
 ]
 
-# --- Skor sistemi (turlar arası kalıcı) ---
+# --- Punktesystem (rundenübergreifend) ---
 var total_score: int = 0
 var high_score: int = 0      
 var last_score: int = 0      
 const SAVE_PATH := "user://highscore.json"
-const APPLE_SCORE_BASE:  int = 1000   # her turda current_round ile çarpılır
-const DAMAGE_PENALTY_BODY: float = 4.0  # hasar * bu çarpan = eksi puan
+const APPLE_SCORE_BASE:  int = 1000   # wird pro Runde mit current_round multipliziert
+const DAMAGE_PENALTY_BODY: float = 4.0  # Schaden * dieser Faktor = Punktabzug
 const DAMAGE_PENALTY_LIMB: float = 2.0
 
-# --- HUD referansları ---
+# --- HUD-Referenzen ---
 var hud_layer: CanvasLayer
 var health_bar: ProgressBar
 var arrows_container: HBoxContainer
@@ -44,8 +44,8 @@ var round_label: Label
 var result_overlay: Control
 var result_label: Label
 var crosshair_node: Control
-var arrows_root: Control   # sağ alt ok paneli
-
+var arrows_root: Control   # Pfeil-Panel
+var power_bar: ProgressBar
 func _ready() -> void:
 	load_highscore()
 
@@ -60,7 +60,7 @@ func setup_game() -> void:
 	_apply_round_settings()
 	_update_hud()
 
-	print("--- Runde %d | Pfeile: %d | Score: %d ---" % [current_round, current_arrows, total_score])
+	print("--- Runde %d | Pfeile: %d | Punktzahl: %d ---" % [current_round, current_arrows, total_score])
 
 
 func _apply_round_settings() -> void:
@@ -95,7 +95,7 @@ func handle_hit(hit_type: String) -> void:
 	if game_finished:
 		return
 
-	print("HIT DETECTED: ", hit_type)
+	print("TREFFER ERKANNT: ", hit_type)
 
 	match hit_type:
 		"apple":
@@ -109,7 +109,7 @@ func handle_hit(hit_type: String) -> void:
 		"arm", "leg":
 			_deal_damage(randf_range(15.0, 20.0), DAMAGE_PENALTY_LIMB)
 		"target_center":
-			_add_bonus_score(1000, "BULLSEYE!")
+			_add_bonus_score(1000, "VOLLTREFFER!")
 		"target_inner":
 			_add_bonus_score(500, "Guter Schuss!")
 		"target_outer":
@@ -118,17 +118,26 @@ func handle_hit(hit_type: String) -> void:
 func _add_bonus_score(points: int, message: String) -> void:
 	total_score += points
 	_update_hud()
-	print(message + " | +" + str(points) + " Pkt | Yeni Score: " + str(total_score))
+	print(message + " | +" + str(points) + " Pkt | Neue Punktzahl: " + str(total_score))
 
 func _deal_damage(amount: float, penalty_mult: float) -> void:
 	man_health = max(man_health - amount, 0.0)
 	var penalty: int = int(amount * penalty_mult)
 	total_score = total_score - penalty
 	_update_hud()
-	print("Schaden: %.1f%% | -%d Pkt | Score: %d" % [amount, penalty, total_score])
+	print("Schaden: %.1f%% | -%d Pkt | Punktzahl: %d" % [amount, penalty, total_score])
 
 	if man_health <= 0.0:
 		game_over(false, "Der Mann ist tot!")
+
+func award_dynamic_target(points: int, label: String, world_position: Vector3) -> void:
+	if game_finished:
+		return
+
+	total_score += points
+	_update_hud()
+	_show_score_popup(points, label, world_position)
+	print("%s getroffen | +%d Pkt | Punktzahl: %d" % [label, points, total_score])
 
 
 func _on_apple_hit() -> void:
@@ -138,7 +147,7 @@ func _on_apple_hit() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_hide_crosshair()
 	_update_hud()
-	print("+%d Pkt (Apfel) | Score: %d" % [bonus, total_score])
+	print("+%d Pkt (Apfel) | Punktzahl: %d" % [bonus, total_score])
 
 	if current_round >= max_rounds:
 		_show_final_win_screen()
@@ -158,7 +167,7 @@ func game_over(won: bool, message: String = "") -> void:
 
 
 # ---------------------------------------------------------------------------
-# HUD inşası
+# HUD-Aufbau
 # ---------------------------------------------------------------------------
 func _build_hud() -> void:
 	if hud_layer and is_instance_valid(hud_layer):
@@ -186,17 +195,17 @@ func _build_hud() -> void:
 	panel_style.content_margin_top    = 6
 	panel_style.content_margin_bottom = 6
 
-	# Panel yüksekliği: üst padding + bar satırı + ayraç + ok satırı + alt padding
+	# Panelhöhe: oberes Padding + Balkenzeile + Trenner + Pfeilzeile + unteres Padding
 	var panel_h := 14 + 20 + 8 + 28 + 10   # = 80
 
-	# --- Sol üst ana panel: can barı + ok ikonları ---
+	# --- Linkes Hauptpanel: Gesundheitsbalken + Pfeilsymbole ---
 	var left_panel := Panel.new()
 	left_panel.position = Vector2(20, 20)
 	left_panel.size     = Vector2(190, panel_h)
 	left_panel.add_theme_stylebox_override("panel", panel_style)
 	hud_root.add_child(left_panel)
 
-	# Kalp ikonu — can barıyla aynı yükseklikte, kare
+	# Herzsymbol, quadratisch und auf Höhe des Gesundheitsbalkens.
 	var hp_lbl := Label.new()
 	hp_lbl.text = "♥"
 	hp_lbl.position = Vector2(8, 12)
@@ -207,7 +216,7 @@ func _build_hud() -> void:
 	hp_lbl.add_theme_color_override("font_color", Color(0.92, 0.20, 0.20))
 	left_panel.add_child(hp_lbl)
 
-	# Can barı — kalp ikonunun tam yanında, dikey ortalı
+	# Gesundheitsbalken direkt neben dem Herzsymbol, vertikal zentriert.
 	health_bar = ProgressBar.new()
 	health_bar.position = Vector2(28, 12)
 	health_bar.size = Vector2(152, 16)
@@ -216,14 +225,14 @@ func _build_hud() -> void:
 	health_bar.max_value = 100.0
 	left_panel.add_child(health_bar)
 
-	# Ayraç
+	# Trenner
 	var divider := ColorRect.new()
 	divider.color = Color(0.25, 0.27, 0.30, 0.55)
 	divider.position = Vector2(8, 42)
 	divider.size = Vector2(174, 1)
 	left_panel.add_child(divider)
 
-	# Ok ikonları satırı
+	# Pfeilsymbol-Zeile
 	arrows_container = HBoxContainer.new()
 	arrows_container.position = Vector2(8, 50)
 	arrows_container.size = Vector2(174, 24)
@@ -232,7 +241,7 @@ func _build_hud() -> void:
 
 	arrows_root = left_panel
 
-	# --- Sağ panel: Runde + Skor ---
+	# --- Rechtes Panel: Runde + Punkte ---
 	var right_panel := Panel.new()
 	right_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	right_panel.offset_left   = -190
@@ -242,7 +251,7 @@ func _build_hud() -> void:
 	right_panel.add_theme_stylebox_override("panel", panel_style)
 	hud_root.add_child(right_panel)
 
-	# Tur başlığı (küçük, soluk)
+	# Rundenüberschrift, klein und dezent.
 	var runde_caption := Label.new()
 	runde_caption.text = "RUNDE"
 	runde_caption.add_theme_font_size_override("font_size", 10)
@@ -253,7 +262,7 @@ func _build_hud() -> void:
 	runde_caption.offset_bottom = 22
 	right_panel.add_child(runde_caption)
 
-	# Tur numarası (büyük, parlak)
+	# Rundennummer, groß und hell.
 	round_label = Label.new()
 	round_label.text = "%d / %d" % [current_round, max_rounds]
 	round_label.add_theme_font_size_override("font_size", 26)
@@ -264,9 +273,9 @@ func _build_hud() -> void:
 	round_label.offset_bottom = 52
 	right_panel.add_child(round_label)
 
-	# Skor başlığı
+	# Punkteüberschrift
 	var score_caption := Label.new()
-	score_caption.text = "SCORE"
+	score_caption.text = "PUNKTE"
 	score_caption.add_theme_font_size_override("font_size", 10)
 	score_caption.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
 	score_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -275,7 +284,7 @@ func _build_hud() -> void:
 	score_caption.offset_bottom = 64
 	right_panel.add_child(score_caption)
 
-	# Skor değeri
+	# Punktewert
 	score_label = Label.new()
 	score_label.text = "0"
 	score_label.add_theme_font_size_override("font_size", 16)
@@ -286,7 +295,7 @@ func _build_hud() -> void:
 	score_label.offset_bottom = 90
 	right_panel.add_child(score_label)
 
-	# --- Sonuç overlay ---
+	# --- Ergebnis-Overlay ---
 	result_overlay = Control.new()
 	result_overlay.visible = false
 	result_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -314,7 +323,7 @@ func _build_hud() -> void:
 	result_label.add_theme_font_size_override("font_size", 26)
 	result_panel.add_child(result_label)
 
-	# Skor özeti (overlay içinde)
+	# Punkteübersicht im Overlay.
 	var overlay_score := Label.new()
 	overlay_score.name = "OverlayScore"
 	overlay_score.position = Vector2(20, 90)
@@ -359,6 +368,35 @@ func _build_hud() -> void:
 	ch_v.offset_top  = -9; ch_v.offset_bottom = 9
 	crosshair_node.add_child(ch_v)
 
+# --- Kraftbalken im HUD ---
+	power_bar = ProgressBar.new()
+	power_bar.name = "PowerBar"
+	power_bar.show_percentage = false
+	power_bar.visible = false # Wird nur beim Spannen des Bogens angezeigt.
+
+	# Größe und mittige Bildschirmposition.
+	power_bar.custom_minimum_size = Vector2(160, 12)
+	power_bar.size = Vector2(160, 12)
+	power_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	power_bar.offset_left = -80
+	power_bar.offset_top = 40 # Liegt etwas unter dem Fadenkreuz.
+
+	# Dunkler Panelstil passend zu den anderen UI-Elementen.
+	var bg_style := StyleBoxFlat.new()
+	bg_style.bg_color = Color(0.06, 0.08, 0.14, 0.85)
+	bg_style.border_color = Color(0.18, 0.22, 0.32, 1.0)
+	bg_style.set_border_width_all(1)
+	bg_style.set_corner_radius_all(6)
+
+	# Kräftige orange Füllung passend zum Spielthema.
+	var fill_style := StyleBoxFlat.new()
+	fill_style.bg_color = Color(0.95, 0.48, 0.06)
+	fill_style.set_corner_radius_all(5)
+
+	power_bar.add_theme_stylebox_override("background", bg_style)
+	power_bar.add_theme_stylebox_override("fill", fill_style)
+
+	hud_root.add_child(power_bar)
 
 func _hide_crosshair() -> void:
 	if crosshair_node and is_instance_valid(crosshair_node):
@@ -366,7 +404,7 @@ func _hide_crosshair() -> void:
 
 
 # ---------------------------------------------------------------------------
-# HUD güncelleme
+# HUD aktualisieren
 # ---------------------------------------------------------------------------
 func _update_hud() -> void:
 	if not health_bar:
@@ -391,14 +429,14 @@ func _update_hud() -> void:
 	fill_style.corner_radius_bottom_right = 3
 	health_bar.add_theme_stylebox_override("fill", fill_style)
 
-	# Ok ikonları
+	# Pfeilsymbole
 	for child in arrows_container.get_children():
 		child.queue_free()
 	var max_arrows := total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND
 	for i in range(max_arrows):
 		arrows_container.add_child(_make_arrow_icon(i < current_arrows))
 
-	# Skor ve tur güncelle
+	# Punkte und Runde aktualisieren.
 	if score_label:
 		score_label.text = _format_score(total_score)
 	if round_label:
@@ -433,7 +471,7 @@ func _format_score(s: int) -> String:
 
 
 # ---------------------------------------------------------------------------
-# Ekran gösterme
+# Bildschirm anzeigen
 # ---------------------------------------------------------------------------
 func _show_round_complete_screen() -> void:
 	if not result_overlay:
@@ -445,11 +483,11 @@ func _show_round_complete_screen() -> void:
 
 	var overlay_score = result_overlay.find_child("OverlayScore", true, false)
 	if overlay_score:
-		overlay_score.text = "Score: %s Pkt." % _format_score(total_score)
+		overlay_score.text = "Punkte: %s" % _format_score(total_score)
 
 	var primary = result_overlay.find_child("PrimaryButton", true, false)
 	if primary:
-		primary.text = "Weiter →"
+		primary.text = "Weiter"
 		if primary.pressed.is_connected(_restart_game):
 			primary.pressed.disconnect(_restart_game)
 		if not primary.pressed.is_connected(_next_round):
@@ -468,7 +506,7 @@ func _show_final_win_screen() -> void:
 
 	var overlay_score = result_overlay.find_child("OverlayScore", true, false)
 	if overlay_score:
-		overlay_score.text = "Finalscore: %s Pkt." % _format_score(total_score)
+		overlay_score.text = "Endpunktzahl: %s" % _format_score(total_score)
 
 	var primary = result_overlay.find_child("PrimaryButton", true, false)
 	if primary:
@@ -489,12 +527,12 @@ func _show_result_screen(won: bool, message: String) -> void:
 		result_label.text = "Gewonnen!"
 		result_label.add_theme_color_override("font_color", Color(0.45, 1.0, 0.55))
 	else:
-		result_label.text = "Verloren!\n" + message
+		result_label.text = "Spiel vorbei\n" + message
 		result_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.45))
 
 	var overlay_score = result_overlay.find_child("OverlayScore", true, false)
 	if overlay_score:
-		overlay_score.text = "Score: %s Pkt." % _format_score(total_score)
+		overlay_score.text = "Gesamtpunktzahl: %s" % _format_score(total_score)
 
 	var primary = result_overlay.find_child("PrimaryButton", true, false)
 	if primary:
@@ -506,7 +544,7 @@ func _show_result_screen(won: bool, message: String) -> void:
 
 
 # ---------------------------------------------------------------------------
-# Navigasyon
+# Navigation
 # ---------------------------------------------------------------------------
 func _next_round() -> void:
 	current_round += 1
@@ -527,14 +565,32 @@ func _go_to_main_menu() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://MainMenu.tscn")
 
+func _show_score_popup(points: int, label: String, world_position: Vector3) -> void:
+	var scene := get_tree().current_scene
+	if not scene:
+		return
+
+	var popup := Label3D.new()
+	popup.name = "ScorePopup"
+	popup.text = "+%d\n%s" % [points, label]
+	popup.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	popup.pixel_size = 0.018
+	popup.modulate = Color(1.0, 0.88, 0.28)
+	scene.add_child(popup)
+	popup.global_position = world_position + Vector3.UP * 0.35
+
+	var tween := popup.create_tween()
+	tween.tween_property(popup, "global_position", popup.global_position + Vector3.UP * 0.75, 0.85).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.finished.connect(popup.queue_free)
+
 # ---------------------------------------------------------------------------
-# Highscore Kayıt Sistemi
+# Highscore-Speichersystem
 # ---------------------------------------------------------------------------
 func check_and_save_highscore() -> void:
 	last_score = total_score
 	if total_score > high_score:
 		high_score = total_score
-		print("YENİ REKOR! ", high_score)
+		print("NEUER REKORD! ", high_score)
 	save_highscore()
 
 func save_highscore() -> void:
@@ -562,4 +618,4 @@ func load_highscore() -> void:
 						high_score = int(data["highscore"])
 					if data.has("last_score"):
 						last_score = int(data["last_score"])
-					print("Rekor yüklendi. High: ", high_score, " Last: ", last_score)
+					print("Rekord geladen. Bestwert: ", high_score, " Letzte Punktzahl: ", last_score)

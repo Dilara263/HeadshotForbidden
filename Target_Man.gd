@@ -1,29 +1,29 @@
 extends Node3D
 
-# Dışarıdan zorluk ayarıyla değiştirebileceğimiz maksimum can
+# Maximale Gesundheit, die über die Schwierigkeit von außen angepasst werden kann.
 var max_health: float = 100.0
 var current_health: float = 100.0
 
 func _ready() -> void:
-	# Oyun başlarken canı fullüyoruz (Zorluk ayarından gelen veri yoksa 100)
+	# Beim Spielstart Gesundheit auffüllen; ohne Schwierigkeitswert bleibt sie bei 100.
 	current_health = max_health
 
-# Adama ok çarptığında çağrılacak fonksiyon
+# Wird aufgerufen, wenn ein Pfeil den Mann trifft.
 func take_damage(amount: float, is_headshot: bool) -> void:
 	if is_headshot:
-		# Kafadan vuruş yasak/ölümcül! Direkt tüm canı uçuruyoruz
+		# Kopfschüsse sind verboten und tödlich; die Gesundheit fällt sofort auf 0.
 		current_health = 0
-		print("Kopfschuss! Oyun Bitti.")
+		print("Kopfschuss! Spiel vorbei.")
 		if has_node("/root/GameManager"):
-			get_node("/root/GameManager").game_over(false) # False = Kaybetti (Kafadan vurdu)
+			get_node("/root/GameManager").game_over(false) # False = verloren durch Kopfschuss.
 		return
 	
-	# Gövdeden vuruşta canı düşür
+	# Bei Körpertreffern Gesundheit reduzieren.
 	current_health -= amount
-	print("Treffer! Verbleibende Gesundheit (Kalan Can): ", current_health)
+	print("Treffer! Verbleibende Gesundheit: ", current_health)
 	
 	if current_health <= 0:
 		current_health = 0
-		print("Der Mann ist tot! (Adam öldü).")
+		print("Der Mann ist tot!")
 		if has_node("/root/GameManager"):
-			get_node("/root/GameManager").game_over(false) # Canı bittiği için kaybetti
+			get_node("/root/GameManager").game_over(false) # Verloren, weil die Gesundheit leer ist.

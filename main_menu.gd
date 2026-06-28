@@ -14,7 +14,7 @@ var apple_value_label:    Label
 var distance_value_label: Label
 var close_options_button: Button
 var tagline_label: Label
-var highscore_label: Label # <-- BUNU EKLE
+var highscore_label: Label
 
 
 const DISTANCE_NAMES: Array = ["Sehr kurz", "Kurz", "Mittel", "Lang", "Sehr lang"]
@@ -23,18 +23,18 @@ const DISTANCE_NAMES: Array = ["Sehr kurz", "Kurz", "Mittel", "Lang", "Sehr lang
 func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
-	# Root node'u viewport boyutuna sabitle
+	# Root-Node an die Viewportgröße anpassen.
 	var vp_size := get_viewport().get_visible_rect().size
 	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	size = vp_size
 
-	# Fallback arka plan
+	# Fallback-Hintergrund
 	background.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	background.size = vp_size
 	background.color = Color(0.07, 0.08, 0.10, 1.0)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# Arkaplan resmi — en-boy korunarak tüm ekranı kaplar
+	# Hintergrundbild füllt den Bildschirm mit beibehaltenem Seitenverhältnis.
 	var bg_tex := TextureRect.new()
 	bg_tex.texture = load("res://assets/main_menu_background.png") as Texture2D
 	bg_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -67,7 +67,7 @@ func _ready() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Başlık
+# Titel
 # ---------------------------------------------------------------------------
 func _setup_title() -> void:
 	title.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -77,7 +77,7 @@ func _setup_title() -> void:
 	title.offset_bottom = -120
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.vertical_alignment   = VERTICAL_ALIGNMENT_CENTER
-	title.text = "HEADSHOT FORBIDDEN"
+	title.text = "KOPFSCHUSS VERBOTEN"
 	title.add_theme_font_size_override("font_size", 34)
 	title.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
 	title.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.85))
@@ -85,9 +85,9 @@ func _setup_title() -> void:
 	title.add_theme_constant_override("shadow_offset_y", 2)
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	# Tagline
+	# Untertitel
 	tagline_label = Label.new()
-	tagline_label.text = "Treffe den Apfel — nicht den Kopf"
+	tagline_label.text = "Triff den Apfel, nicht den Kopf"
 	tagline_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tagline_label.add_theme_font_size_override("font_size", 14)
 	tagline_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.90))
@@ -104,7 +104,7 @@ func _setup_title() -> void:
 
 
 # ---------------------------------------------------------------------------
-# Butonlar
+# Buttons
 # ---------------------------------------------------------------------------
 func _setup_buttons() -> void:
 	menu_buttons.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -157,7 +157,7 @@ func _btn_style(col: Color) -> StyleBoxFlat:
 
 
 # ---------------------------------------------------------------------------
-# Seçenekler paneli
+# Optionspanel
 # ---------------------------------------------------------------------------
 func _setup_options_ui() -> void:
 	difficulty_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -309,7 +309,7 @@ func _on_exit_pressed() -> void:
 	
 
 # ---------------------------------------------------------------------------
-# Skor Görünümü (Highscore & Last Score)
+# Punkteanzeige (Highscore & letzte Punktzahl)
 # ---------------------------------------------------------------------------
 func _setup_highscore_label() -> void:
 	highscore_label = Label.new()
@@ -330,8 +330,8 @@ func _setup_highscore_label() -> void:
 	
 	if has_node("/root/GameManager"):
 		var gm = get_node("/root/GameManager")
-		highscore_label.text = "LETZTER SCORE: " + str(gm.last_score) + "   |   HIGHSCORE: " + str(gm.high_score)
+		highscore_label.text = "LETZTE PUNKTZAHL: " + str(gm.last_score) + "   |   BESTWERT: " + str(gm.high_score)
 	else:
-		highscore_label.text = "LETZTER SCORE: 0   |   HIGHSCORE: 0"
+		highscore_label.text = "LETZTE PUNKTZAHL: 0   |   BESTWERT: 0"
 		
 	add_child(highscore_label)

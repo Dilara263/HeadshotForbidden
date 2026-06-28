@@ -17,7 +17,7 @@ radius = 0.095214844
 [node name="BullseyeTarget" unique_id=542751958 instance=ExtResource("1_e6k8f")]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, -2, 1, -5)
 
-[node name="Node" parent="." index="0" unique_id=635909163]
+[node name="Node" parent="." index="0" unique_id=649240750]
 transform = Transform3D(0.941735, 0, -0.33635572, 0, 1, 0, 0.33635572, 0, 0.941735, -0.0005493164, 0, -0.00012207031)
 layers = 128
 

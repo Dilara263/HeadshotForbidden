@@ -8,7 +8,7 @@
 [ext_resource type="Script" uid="uid://doqqifj27wmt2" path="res://Target_Man.gd" id="6_3dxm6"]
 [ext_resource type="Texture2D" uid="uid://dxv0af1iawwnj" path="res://assets/grass_texture1.jpg" id="7_grass"]
 [ext_resource type="Script" uid="uid://cquphk2y4or6l" path="res://EnvironmentSpawner.gd" id="8_envspawn"]
-[ext_resource type="PackedScene" uid="uid://bl2ql6mdj1601" path="res://ArcheryTarget.tscn" id="9_03owx"]
+[ext_resource type="Script" path="res://DynamicTargetSpawner.gd" id="9_bonus"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_fos0i"]
 
@@ -78,6 +78,10 @@ shape = SubResource("BoxShape3D_r0du0")
 [node name="EnvironmentSpawner" type="Node3D" parent="." unique_id=112233445]
 script = ExtResource("8_envspawn")
 
+[node name="DynamicTargetSpawner" type="Node3D" parent="." unique_id=442210019]
+script = ExtResource("9_bonus")
+target_count = 8
+
 [node name="UI" type="CanvasLayer" parent="." unique_id=985267990]
 layer = 10
 
@@ -120,5 +124,3 @@ text = "Neustarten"
 [node name="QuitButton" type="Button" parent="UI/PauseMenu/VBoxContainer" unique_id=1817289877]
 layout_mode = 2
 text = "Hauptmenü"
-
-[node name="BullseyeTarget" parent="." unique_id=542751958 instance=ExtResource("9_03owx")]

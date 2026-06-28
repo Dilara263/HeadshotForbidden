@@ -6,7 +6,7 @@ func _ready() -> void:
 	_spawn()
 
 func _spawn() -> void:
-	# Atış koridoru: |x| < 3.5 ve -42 < z < 2 — bu alana hiçbir şey koyma
+	# Schusskorridor: |x| < 3.5 und -42 < z < 2, hier nichts platzieren.
 
 	var back_pines = [
 		["tree_pineTallA",-6,8,5.0,0.0],["tree_pineTallB",-10,6,5.5,0.5],["tree_pineTallC",-14,4,4.8,1.1],
@@ -156,21 +156,39 @@ func _place(model: String, x: float, z: float, sc: float, rot_y: float) -> void:
 	node.position = Vector3(x, 0.0, z)
 	node.scale    = Vector3(sc, sc, sc)
 	node.rotation.y = rot_y
+	var impact_kind := _impact_kind_for_model(model)
+	if impact_kind != "":
+		node.set_meta("impact_kind", impact_kind)
+		node.add_to_group("impact_" + impact_kind)
 	add_child(node)
-	_add_physics_to_model(node)
+	_add_physics_to_model(node, impact_kind)
 	
-# --- BURASI KOMPLE YENİ EKLENDİ ---
-func _add_physics_to_model(current_node: Node) -> void:
-	# Eğer bu düğüm bir 3D Görsel ise, otomatik çarpışma (hitbox) oluştur
+func _impact_kind_for_model(model: String) -> String:
+	if model.begins_with("tree") or model.begins_with("stump") or model.begins_with("log"):
+		return "wood"
+	if model.begins_with("rock") or model.begins_with("stone") or model.begins_with("cliff"):
+		return "stone"
+	return ""
+
+# --- Automatische Physik und Aufprallart für Umgebungsmodelle ---
+func _add_physics_to_model(current_node: Node, impact_kind: String = "") -> void:
+	if impact_kind != "":
+		current_node.set_meta("impact_kind", impact_kind)
+		current_node.add_to_group("impact_" + impact_kind)
+
+	# Wenn dieser Node ein 3D-Mesh ist, automatisch eine Kollision erzeugen.
 	if current_node is MeshInstance3D:
 		current_node.create_trimesh_collision()
 		
-		# Otomatik oluşturulan bu fiziği bul ve Layer 1 (Çevre) olarak ayarla
+		# Die automatisch erzeugte Physik finden und auf Layer 1 (Umgebung) setzen.
 		for child in current_node.get_children():
 			if child is StaticBody3D:
 				child.collision_layer = 1
 				child.collision_mask = 1 
+				if impact_kind != "":
+					child.set_meta("impact_kind", impact_kind)
+					child.add_to_group("impact_" + impact_kind)
 	
-	# Eğer modelin içinde başka alt modeller varsa onları da tara (Döngü)
+	# Falls das Modell weitere Untermodelle enthält, diese ebenfalls durchsuchen.
 	for child in current_node.get_children():
-		_add_physics_to_model(child)
+		_add_physics_to_model(child, impact_kind)
