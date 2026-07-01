@@ -35,6 +35,7 @@ func _set_arrow_draw_offset(offset: float) -> void:
 			child.position.z = offset
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 	# Kameraachsen zurücksetzen, falls vom vorherigen Frame noch Neigung übrig ist.
@@ -223,21 +224,29 @@ func _toggle_pause_menu() -> void:
 				gm.power_bar.visible = false
 
 		pause_open = true
+		get_tree().paused = true
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		if pause_menu:
 			pause_menu.visible = true
 
 func _resume_game() -> void:
+	get_tree().paused = false
 	pause_open = false
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	if pause_menu:
 		pause_menu.visible = false
 
 func _restart_game() -> void:
+	get_tree().paused = false
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	get_tree().reload_current_scene()
 
 func _go_to_main_menu() -> void:
+	get_tree().paused = false
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://MainMenu.tscn")
 

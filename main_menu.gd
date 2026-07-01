@@ -291,6 +291,8 @@ func _close_options_panel() -> void:
 
 func _on_start_pressed() -> void:
 	_save_settings()
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").reset_full_game()
 	get_tree().change_scene_to_file("res://Main.tscn")
 
 

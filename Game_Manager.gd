@@ -63,6 +63,28 @@ func setup_game() -> void:
 	print("--- Runde %d | Pfeile: %d | Punktzahl: %d ---" % [current_round, current_arrows, total_score])
 
 
+func reset_full_game() -> void:
+	total_score = 0
+	current_round = 1
+	game_finished = false
+	man_health = 100.0
+	current_arrows = max(total_arrows, 1)
+
+	if hud_layer and is_instance_valid(hud_layer):
+		hud_layer.queue_free()
+
+	hud_layer = null
+	health_bar = null
+	arrows_container = null
+	score_label = null
+	round_label = null
+	result_overlay = null
+	result_label = null
+	crosshair_node = null
+	arrows_root = null
+	power_bar = null
+
+
 func _apply_round_settings() -> void:
 	var scale_val: float = APPLE_SCALE_PER_ROUND[current_round - 1]
 	var preset_distances: Array = DISTANCE_PRESETS[clamp(distance_preset, 0, 4)]
@@ -553,15 +575,13 @@ func _next_round() -> void:
 
 
 func _restart_game() -> void:
-	current_round = 1
-	total_score   = 0
+	reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	get_tree().reload_current_scene()
 
 
 func _go_to_main_menu() -> void:
-	current_round = 1
-	total_score   = 0
+	reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://MainMenu.tscn")
 
