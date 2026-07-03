@@ -1,5 +1,9 @@
 extends XROrigin3D
 
+const VRMenuInputBridge := preload("res://VRMenuInputBridge.gd")
+const VRHudPanel := preload("res://VRHudPanel.gd")
+const VRResultPanel := preload("res://VRResultPanel.gd")
+
 @export var arrow_scene: PackedScene
 @export var shoot_power: float = 18.0
 
@@ -10,10 +14,35 @@ extends XROrigin3D
 @export var max_arrow_pullback: float = 0.5
 
 @onready var arrow_spawn: Marker3D = $XRCamera3D/ArrowSpawn
+@onready var right_controller: XRController3D = $RightHand_Arrow
+@onready var left_controller: XRController3D = $LeftHand_Bow
 @onready var pause_menu: Control = get_tree().current_scene.get_node_or_null("UI/PauseMenu")
 @onready var pause_buttons: VBoxContainer = get_tree().current_scene.get_node_or_null("UI/PauseMenu/VBoxContainer")
 
 var pause_open := false
+var xr_active := false
+var left_debug_mesh: MeshInstance3D
+var right_debug_mesh: MeshInstance3D
+var left_tracking_known := false
+var right_tracking_known := false
+var left_tracking_active := false
+var right_tracking_active := false
+var xr_last_button_states := {}
+var xr_last_analog_values := {}
+var xr_pointer_beam: MeshInstance3D
+var xr_pointer_hit_marker: MeshInstance3D
+var xr_pause_button_was_pressed := false
+var vr_pause_panel_body: StaticBody3D
+var vr_pause_panel_mesh: MeshInstance3D
+var vr_pause_viewport: SubViewport
+var vr_pause_bridge: Node3D
+var vr_pause_beam: MeshInstance3D
+var vr_pause_hit_marker: MeshInstance3D
+var vr_hud_panel: Node3D
+var vr_hud_recenter_timer := 0.0
+var vr_hud_needs_position := false
+var vr_result_panel: Node3D
+var vr_result_needs_position := false
 
 # --- Ladezustandsvariablen ---
 var is_charging := false
@@ -25,6 +54,36 @@ var draw_sfx_phase: float = 0.0
 var draw_sfx_noise_hold: float = 0.0
 
 const DRAW_SFX_SAMPLE_RATE := 22050.0
+const XR_ANALOG_LOG_THRESHOLD := 0.05
+const XR_POINTER_MAX_DISTANCE := 12.0
+const ENABLE_VR_WORLD_RAY := false
+const VR_UI_LAYER := 1 << 19
+const XR_POINTER_ENVIRONMENT_MASK := 1 << 0
+const XR_POINTER_COLLISION_MASK := XR_POINTER_ENVIRONMENT_MASK
+const VR_PAUSE_VIEWPORT_SIZE := Vector2i(960, 540)
+const VR_PAUSE_PANEL_WIDTH := 1.2
+const VR_PAUSE_PANEL_HEIGHT := 0.675
+const VR_PAUSE_PANEL_DISTANCE := 1.6
+const VR_PAUSE_PANEL_LAYER := VR_UI_LAYER
+const VR_HUD_LOCAL_OFFSET := Vector3(-0.12, -0.99, -2.2)
+const VR_HUD_RECENTER_ANGLE_DEGREES := 55.0
+const VR_HUD_RECENTER_DELAY := 2.0
+const DEBUG_XR_INPUT := false
+const DEBUG_XR_TRACKING := false
+const SHOW_XR_CONTROLLER_DEBUG_MESHES := false
+const XR_ANALOG_ACTIONS := ["trigger", "grip"]
+const XR_PAUSE_BUTTON_ACTIONS := [
+	"by_button",
+]
+const XR_BUTTON_ACTIONS := [
+	"trigger_click",
+	"grip_click",
+	"menu_button",
+	"primary_click",
+	"secondary_click",
+	"ax_button",
+	"by_button",
+]
 
 func _set_arrow_draw_offset(offset: float) -> void:
 	if not arrow_spawn:
@@ -36,6 +95,12 @@ func _set_arrow_draw_offset(offset: float) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_setup_xr()
+	_setup_controller_debug_meshes()
+	_setup_xr_pointer()
+	_setup_vr_pause_panel()
+	_setup_vr_hud.call_deferred()
+	_setup_vr_result_panel.call_deferred()
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 	# Kameraachsen zurücksetzen, falls vom vorherigen Frame noch Neigung übrig ist.
@@ -137,6 +202,14 @@ func _ready() -> void:
 	if has_node("/root/GameManager"):
 		get_node("/root/GameManager").setup_game()
 
+func _process(delta: float) -> void:
+	_update_xr_pause_input()
+	_update_controller_tracking_debug()
+	_update_xr_input_debug()
+	_update_xr_pointer()
+	_update_vr_hud_recenter(delta)
+	_update_vr_result_position()
+
 func _physics_process(delta: float) -> void:
 	if pause_open:
 		return
@@ -166,9 +239,8 @@ func _physics_process(delta: float) -> void:
 		# Den zentralen Kraftbalken im GameManager füllen und anzeigen.
 		if has_node("/root/GameManager"):
 			var gm = get_node("/root/GameManager")
-			if gm.power_bar:
-				gm.power_bar.visible = true
-				gm.power_bar.value = ratio * 100.0
+			if gm.has_method("set_power_bar_state"):
+				gm.set_power_bar_state(ratio * 100.0, true)
 
 		# Nur das sichtbare Pfeilmodell zurückziehen; der echte Spawnpunkt bleibt fest.
 		if arrow_spawn:
@@ -189,9 +261,8 @@ func _physics_process(delta: float) -> void:
 			# GameManager-Balken zurücksetzen und ausblenden.
 			if has_node("/root/GameManager"):
 				var gm = get_node("/root/GameManager")
-				if gm.power_bar:
-					gm.power_bar.value = 0.0
-					gm.power_bar.visible = false
+				if gm.has_method("set_power_bar_state"):
+					gm.set_power_bar_state(0.0, false)
 
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
@@ -201,11 +272,568 @@ func _input(event: InputEvent) -> void:
 	if pause_open:
 		return
 
-	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if not xr_active and event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		$XRCamera3D.rotate_y(deg_to_rad(-event.relative.x * 0.1))
 		$XRCamera3D.rotate_x(deg_to_rad(-event.relative.y * 0.1))
 		$XRCamera3D.rotation.x = clamp($XRCamera3D.rotation.x, deg_to_rad(-60), deg_to_rad(60))
 		$XRCamera3D.rotation.z = 0.0
+
+func _setup_xr() -> void:
+	var xr_interface := XRServer.find_interface("OpenXR")
+	if xr_interface and xr_interface.is_initialized():
+		get_viewport().use_xr = true
+		xr_active = true
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		print_debug("OpenXR initialized. XR viewport enabled.")
+	else:
+		get_viewport().use_xr = false
+		xr_active = false
+		push_warning("OpenXR is not initialized. Continuing in PC test mode.")
+
+func _setup_controller_debug_meshes() -> void:
+	left_debug_mesh = _make_controller_debug_mesh(
+		"LeftControllerDebugMesh",
+		Color(0.1, 0.55, 1.0, 1.0),
+		Vector3(0.12, 0.05, 0.05)
+	)
+	right_debug_mesh = _make_controller_debug_mesh(
+		"RightControllerDebugMesh",
+		Color(1.0, 0.2, 0.12, 1.0),
+		Vector3(0.05, 0.12, 0.05)
+	)
+
+	if left_controller:
+		left_controller.add_child(left_debug_mesh)
+	if right_controller:
+		right_controller.add_child(right_debug_mesh)
+
+	_set_controller_debug_meshes_visible(xr_active and SHOW_XR_CONTROLLER_DEBUG_MESHES)
+
+func _make_controller_debug_mesh(mesh_name: String, color: Color, size: Vector3) -> MeshInstance3D:
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = mesh_name
+	mesh_instance.position = Vector3(0.0, 0.0, -0.08)
+
+	var box := BoxMesh.new()
+	box.size = size
+	mesh_instance.mesh = box
+
+	var debug_material := StandardMaterial3D.new()
+	debug_material.albedo_color = color
+	debug_material.emission_enabled = true
+	debug_material.emission = color
+	debug_material.emission_energy_multiplier = 0.35
+	mesh_instance.material_override = debug_material
+
+	return mesh_instance
+
+func _set_controller_debug_meshes_visible(is_visible: bool) -> void:
+	if left_debug_mesh:
+		left_debug_mesh.visible = is_visible
+	if right_debug_mesh:
+		right_debug_mesh.visible = is_visible
+
+func _setup_xr_pointer() -> void:
+	xr_pointer_beam = MeshInstance3D.new()
+	xr_pointer_beam.name = "RightPointerBeam"
+	xr_pointer_beam.visible = false
+
+	var beam_mesh := BoxMesh.new()
+	beam_mesh.size = Vector3(0.008, 0.008, XR_POINTER_MAX_DISTANCE)
+	xr_pointer_beam.mesh = beam_mesh
+	xr_pointer_beam.position = Vector3(0.0, 0.0, -XR_POINTER_MAX_DISTANCE * 0.5)
+	xr_pointer_beam.material_override = _make_unshaded_material(Color(0.2, 0.9, 1.0, 0.75))
+
+	if right_controller:
+		right_controller.add_child(xr_pointer_beam)
+
+	xr_pointer_hit_marker = MeshInstance3D.new()
+	xr_pointer_hit_marker.name = "RightPointerHitMarker"
+	xr_pointer_hit_marker.visible = false
+
+	var marker_mesh := SphereMesh.new()
+	marker_mesh.radius = 0.035
+	marker_mesh.height = 0.07
+	xr_pointer_hit_marker.mesh = marker_mesh
+	xr_pointer_hit_marker.material_override = _make_unshaded_material(Color(1.0, 0.85, 0.1, 1.0))
+	_add_runtime_child(xr_pointer_hit_marker)
+
+func _make_unshaded_material(color: Color) -> StandardMaterial3D:
+	var unshaded_material := StandardMaterial3D.new()
+	unshaded_material.albedo_color = color
+	unshaded_material.emission_enabled = true
+	unshaded_material.emission = color
+	unshaded_material.emission_energy_multiplier = 0.5
+	unshaded_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return unshaded_material
+
+func _add_runtime_child(child: Node) -> void:
+	var scene_root := get_tree().current_scene
+	if scene_root != null and scene_root.is_inside_tree():
+		scene_root.add_child.call_deferred(child)
+	else:
+		add_child.call_deferred(child)
+
+func _setup_vr_hud() -> void:
+	if not xr_active:
+		return
+	if vr_hud_panel and is_instance_valid(vr_hud_panel):
+		return
+
+	var camera := get_node_or_null("XRCamera3D") as XRCamera3D
+	if not camera:
+		return
+
+	vr_hud_panel = VRHudPanel.new()
+	vr_hud_panel.name = "VRHudPanel"
+	_add_runtime_child(vr_hud_panel)
+	vr_hud_needs_position = true
+
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.has_method("register_vr_hud"):
+			gm.register_vr_hud(vr_hud_panel)
+
+func _clear_vr_hud_registration() -> void:
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.has_method("clear_vr_hud"):
+			gm.clear_vr_hud(vr_hud_panel)
+
+func _setup_vr_result_panel() -> void:
+	if not xr_active or not right_controller:
+		return
+	if vr_result_panel and is_instance_valid(vr_result_panel):
+		return
+
+	vr_result_panel = VRResultPanel.new()
+	vr_result_panel.name = "VRResultPanel"
+	vr_result_panel.call("setup", right_controller)
+	_add_runtime_child(vr_result_panel)
+	vr_result_needs_position = true
+
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.has_method("register_vr_result_panel"):
+			gm.register_vr_result_panel(vr_result_panel)
+
+func _clear_vr_result_registration() -> void:
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.has_method("clear_vr_result_panel"):
+			gm.clear_vr_result_panel(vr_result_panel)
+
+func _position_vr_result_panel() -> void:
+	if not vr_result_panel or not is_instance_valid(vr_result_panel) or not vr_result_panel.is_inside_tree():
+		return
+	var camera := get_node_or_null("XRCamera3D") as XRCamera3D
+	if not camera or not camera.is_inside_tree():
+		return
+	if vr_result_panel.has_method("position_in_front_of"):
+		vr_result_panel.call("position_in_front_of", camera, 1.7)
+
+func _update_vr_result_position() -> void:
+	if not vr_result_needs_position:
+		return
+	if not vr_result_panel or not is_instance_valid(vr_result_panel) or not vr_result_panel.is_inside_tree():
+		return
+	_position_vr_result_panel()
+	vr_result_needs_position = false
+
+func _update_vr_hud_recenter(delta: float) -> void:
+	if not xr_active or not vr_hud_panel or not is_instance_valid(vr_hud_panel):
+		vr_hud_recenter_timer = 0.0
+		return
+	if not vr_hud_panel.is_inside_tree():
+		return
+
+	var camera := get_node_or_null("XRCamera3D") as XRCamera3D
+	if not camera or not camera.is_inside_tree():
+		return
+
+	if vr_hud_needs_position:
+		_position_vr_hud_panel()
+		vr_hud_needs_position = false
+		return
+
+	var camera_forward: Vector3 = _horizontal_camera_forward(camera)
+	var panel_direction: Vector3 = vr_hud_panel.global_position - camera.global_position
+	panel_direction.y = 0.0
+	if panel_direction.length() < 0.001:
+		vr_hud_recenter_timer = 0.0
+		return
+
+	var angle: float = rad_to_deg(camera_forward.angle_to(panel_direction.normalized()))
+	if angle >= VR_HUD_RECENTER_ANGLE_DEGREES:
+		vr_hud_recenter_timer += delta
+		if vr_hud_recenter_timer >= VR_HUD_RECENTER_DELAY:
+			_position_vr_hud_panel()
+			vr_hud_recenter_timer = 0.0
+	else:
+		vr_hud_recenter_timer = 0.0
+
+func _position_vr_hud_panel() -> void:
+	if not vr_hud_panel or not is_instance_valid(vr_hud_panel) or not vr_hud_panel.is_inside_tree():
+		return
+
+	var camera := get_node_or_null("XRCamera3D") as XRCamera3D
+	if not camera or not camera.is_inside_tree():
+		return
+
+	var forward: Vector3 = _horizontal_camera_forward(camera)
+	var right: Vector3 = forward.cross(Vector3.UP).normalized()
+	var target_position: Vector3 = camera.global_position
+	target_position += right * VR_HUD_LOCAL_OFFSET.x
+	target_position += Vector3.UP * VR_HUD_LOCAL_OFFSET.y
+	target_position += forward * absf(VR_HUD_LOCAL_OFFSET.z)
+
+	vr_hud_panel.global_position = target_position
+	var look_target: Vector3 = Vector3(camera.global_position.x, vr_hud_panel.global_position.y, camera.global_position.z)
+	vr_hud_panel.look_at(look_target, Vector3.UP)
+	vr_hud_panel.rotate_y(PI)
+
+func _horizontal_camera_forward(camera: XRCamera3D) -> Vector3:
+	var forward: Vector3 = -camera.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length() < 0.001:
+		return Vector3.FORWARD
+	return forward.normalized()
+
+func _update_xr_pointer() -> void:
+	if not ENABLE_VR_WORLD_RAY:
+		if xr_pointer_beam:
+			xr_pointer_beam.visible = false
+		if xr_pointer_hit_marker:
+			xr_pointer_hit_marker.visible = false
+		return
+
+	var right_active := right_controller != null and right_controller.is_inside_tree() and right_controller.has_method("get_is_active") and right_controller.get_is_active()
+	var pointer_visible := xr_active and right_active and not pause_open
+	if xr_pointer_beam:
+		xr_pointer_beam.visible = pointer_visible
+	if xr_pointer_hit_marker:
+		xr_pointer_hit_marker.visible = false
+
+	if not pointer_visible or not is_inside_tree():
+		return
+
+	var origin := right_controller.global_position
+	var direction := -right_controller.global_transform.basis.z.normalized()
+	var end := origin + direction * XR_POINTER_MAX_DISTANCE
+
+	var query := PhysicsRayQueryParameters3D.create(origin, end)
+	query.collision_mask = XR_POINTER_COLLISION_MASK
+	query.collide_with_areas = true
+	query.collide_with_bodies = true
+
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var distance := XR_POINTER_MAX_DISTANCE
+	if not hit.is_empty():
+		var hit_position := hit["position"] as Vector3
+		distance = origin.distance_to(hit_position)
+		if xr_pointer_hit_marker and xr_pointer_hit_marker.is_inside_tree():
+			xr_pointer_hit_marker.visible = true
+			xr_pointer_hit_marker.global_position = hit_position
+
+	_update_pointer_beam_length(distance)
+
+func _update_pointer_beam_length(distance: float) -> void:
+	if not xr_pointer_beam:
+		return
+
+	var beam_mesh := xr_pointer_beam.mesh as BoxMesh
+	if beam_mesh:
+		beam_mesh.size = Vector3(0.008, 0.008, maxf(distance, 0.02))
+	xr_pointer_beam.position = Vector3(0.0, 0.0, -maxf(distance, 0.02) * 0.5)
+
+func _update_xr_pause_input() -> void:
+	if not xr_active:
+		xr_pause_button_was_pressed = false
+		return
+
+	var menu_pressed := _is_any_xr_pause_button_pressed()
+	if menu_pressed and not xr_pause_button_was_pressed:
+		_toggle_pause_menu()
+	xr_pause_button_was_pressed = menu_pressed
+
+func _is_any_xr_pause_button_pressed() -> bool:
+	for action_name in XR_PAUSE_BUTTON_ACTIONS:
+		var button := StringName(action_name)
+		if _is_controller_button_pressed(left_controller, button) or _is_controller_button_pressed(right_controller, button):
+			return true
+	return false
+
+func _is_controller_button_pressed(controller: XRController3D, action_name: StringName) -> bool:
+	return controller != null and controller.has_method("is_button_pressed") and controller.is_button_pressed(action_name)
+
+func _setup_vr_pause_panel() -> void:
+	if not xr_active or not right_controller:
+		return
+
+	vr_pause_viewport = SubViewport.new()
+	vr_pause_viewport.name = "VRPauseViewport"
+	vr_pause_viewport.size = VR_PAUSE_VIEWPORT_SIZE
+	vr_pause_viewport.disable_3d = true
+	vr_pause_viewport.transparent_bg = true
+	vr_pause_viewport.gui_disable_input = false
+	vr_pause_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vr_pause_viewport.process_mode = Node.PROCESS_MODE_ALWAYS
+	_add_runtime_child(vr_pause_viewport)
+
+	var pause_root := _build_vr_pause_ui()
+	vr_pause_viewport.add_child(pause_root)
+
+	vr_pause_panel_body = StaticBody3D.new()
+	vr_pause_panel_body.name = "VRPausePanelBody"
+	vr_pause_panel_body.collision_layer = VR_PAUSE_PANEL_LAYER
+	vr_pause_panel_body.collision_mask = 0
+	vr_pause_panel_body.visible = false
+	vr_pause_panel_body.process_mode = Node.PROCESS_MODE_ALWAYS
+	_add_runtime_child(vr_pause_panel_body)
+
+	var panel_shape := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = Vector3(VR_PAUSE_PANEL_WIDTH, VR_PAUSE_PANEL_HEIGHT, 0.02)
+	panel_shape.shape = box_shape
+	vr_pause_panel_body.add_child(panel_shape)
+
+	vr_pause_panel_mesh = MeshInstance3D.new()
+	vr_pause_panel_mesh.name = "VRPausePanelMesh"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(VR_PAUSE_PANEL_WIDTH, VR_PAUSE_PANEL_HEIGHT)
+	vr_pause_panel_mesh.mesh = quad
+	vr_pause_panel_mesh.material_override = _make_viewport_panel_material(vr_pause_viewport)
+	vr_pause_panel_body.add_child(vr_pause_panel_mesh)
+
+	vr_pause_beam = MeshInstance3D.new()
+	vr_pause_beam.name = "VRPausePointerBeam"
+	vr_pause_beam.visible = false
+	var beam_mesh := BoxMesh.new()
+	beam_mesh.size = Vector3(0.012, 0.012, VR_PAUSE_PANEL_DISTANCE)
+	vr_pause_beam.mesh = beam_mesh
+	vr_pause_beam.position = Vector3(0.0, 0.0, -VR_PAUSE_PANEL_DISTANCE * 0.5)
+	vr_pause_beam.material_override = _make_unshaded_material(Color(0.2, 0.9, 1.0, 0.85))
+	right_controller.add_child(vr_pause_beam)
+
+	vr_pause_hit_marker = MeshInstance3D.new()
+	vr_pause_hit_marker.name = "VRPauseHitMarker"
+	vr_pause_hit_marker.visible = false
+	var marker_mesh := SphereMesh.new()
+	marker_mesh.radius = 0.025
+	marker_mesh.height = 0.05
+	vr_pause_hit_marker.mesh = marker_mesh
+	vr_pause_hit_marker.material_override = _make_unshaded_material(Color(1.0, 0.85, 0.1, 1.0))
+	_add_runtime_child(vr_pause_hit_marker)
+
+	vr_pause_bridge = VRMenuInputBridge.new()
+	vr_pause_bridge.name = "VRPauseInputBridge"
+	vr_pause_bridge.panel_body = vr_pause_panel_body
+	vr_pause_bridge.panel_mesh = vr_pause_panel_mesh
+	vr_pause_bridge.panel_width = VR_PAUSE_PANEL_WIDTH
+	vr_pause_bridge.panel_height = VR_PAUSE_PANEL_HEIGHT
+	vr_pause_bridge.ui_viewport = vr_pause_viewport
+	vr_pause_bridge.controller = right_controller
+	vr_pause_bridge.beam = vr_pause_beam
+	vr_pause_bridge.hit_marker = vr_pause_hit_marker
+	vr_pause_bridge.process_mode = Node.PROCESS_MODE_ALWAYS
+	_add_runtime_child(vr_pause_bridge)
+
+	_set_vr_pause_panel_visible(false)
+
+func _build_vr_pause_ui() -> Control:
+	var root := Control.new()
+	root.name = "VRPauseUI"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.process_mode = Node.PROCESS_MODE_ALWAYS
+
+	var panel := Control.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.offset_left = -210
+	panel.offset_top = -145
+	panel.offset_right = 210
+	panel.offset_bottom = 145
+	root.add_child(panel)
+
+	var title_label := Label.new()
+	title_label.text = "PAUSE"
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.add_theme_font_size_override("font_size", 34)
+	title_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.35, 1.0))
+	title_label.position = Vector2(40, 28)
+	title_label.size = Vector2(340, 52)
+	panel.add_child(title_label)
+
+	var buttons := VBoxContainer.new()
+	buttons.position = Vector2(70, 100)
+	buttons.size = Vector2(280, 180)
+	buttons.add_theme_constant_override("separation", 14)
+	panel.add_child(buttons)
+
+	var resume_button := _make_vr_pause_button("Weiter", Color(0.62, 0.28, 0.04), Color(0.82, 0.40, 0.06))
+	resume_button.pressed.connect(_resume_game)
+	buttons.add_child(resume_button)
+
+	var restart_button := _make_vr_pause_button("Neustarten", Color(0.15, 0.17, 0.20), Color(0.24, 0.27, 0.32))
+	restart_button.pressed.connect(_restart_game)
+	buttons.add_child(restart_button)
+
+	var menu_button := _make_vr_pause_button("Hauptmenü", Color(0.15, 0.17, 0.20), Color(0.30, 0.12, 0.12))
+	menu_button.pressed.connect(_go_to_main_menu)
+	buttons.add_child(menu_button)
+
+	return root
+
+func _make_vr_pause_button(text: String, normal_col: Color, hover_col: Color) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.custom_minimum_size = Vector2(280, 48)
+	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 1.0))
+	button.add_theme_stylebox_override("normal", _btn_style(normal_col))
+	button.add_theme_stylebox_override("hover", _btn_style(hover_col))
+	button.add_theme_stylebox_override("pressed", _btn_style(normal_col.darkened(0.25)))
+	return button
+
+func _vr_pause_panel_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.08, 0.10, 0.96)
+	style.border_color = Color(0.62, 0.28, 0.04, 0.85)
+	style.set_border_width_all(2)
+	style.border_width_top = 5
+	style.set_corner_radius_all(10)
+	style.shadow_color = Color(0, 0, 0, 0.55)
+	style.shadow_size = 20
+	return style
+
+func _make_viewport_panel_material(viewport: SubViewport) -> StandardMaterial3D:
+	var panel_material := StandardMaterial3D.new()
+	panel_material.albedo_texture = viewport.get_texture()
+	panel_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	panel_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	panel_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return panel_material
+
+func _set_vr_pause_panel_visible(is_visible: bool) -> void:
+	if vr_pause_panel_body:
+		vr_pause_panel_body.visible = is_visible
+		vr_pause_panel_body.collision_layer = VR_PAUSE_PANEL_LAYER if is_visible else 0
+	if vr_pause_bridge:
+		if vr_pause_bridge.has_method("set_input_enabled"):
+			vr_pause_bridge.set_input_enabled(is_visible)
+		vr_pause_bridge.set_process(is_visible)
+	if vr_pause_beam:
+		vr_pause_beam.visible = false
+	if vr_pause_hit_marker:
+		vr_pause_hit_marker.visible = false
+
+func _position_vr_pause_panel() -> void:
+	if not vr_pause_panel_body or not vr_pause_panel_body.is_inside_tree() or not is_inside_tree():
+		return
+
+	var camera := $XRCamera3D
+	if not camera.is_inside_tree():
+		return
+
+	var forward: Vector3 = -camera.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length() < 0.001:
+		forward = Vector3.FORWARD
+	forward = forward.normalized()
+
+	var panel_position: Vector3 = camera.global_position + forward * VR_PAUSE_PANEL_DISTANCE
+	panel_position.y = camera.global_position.y
+	vr_pause_panel_body.global_position = panel_position
+	vr_pause_panel_body.look_at(camera.global_position, Vector3.UP)
+	vr_pause_panel_body.rotate_y(PI)
+
+func _update_controller_tracking_debug() -> void:
+	_set_controller_debug_meshes_visible(xr_active and SHOW_XR_CONTROLLER_DEBUG_MESHES)
+	if not xr_active or not DEBUG_XR_TRACKING:
+		return
+
+	var left_active := left_controller != null and left_controller.has_method("get_is_active") and left_controller.get_is_active()
+	var right_active := right_controller != null and right_controller.has_method("get_is_active") and right_controller.get_is_active()
+
+	if not left_tracking_known or left_active != left_tracking_active:
+		left_tracking_known = true
+		left_tracking_active = left_active
+		print("XR left controller tracking: " + ("active" if left_active else "inactive"))
+
+	if not right_tracking_known or right_active != right_tracking_active:
+		right_tracking_known = true
+		right_tracking_active = right_active
+		print("XR right controller tracking: " + ("active" if right_active else "inactive"))
+
+func _update_xr_input_debug() -> void:
+	if not xr_active or not DEBUG_XR_INPUT:
+		return
+
+	_update_controller_input_debug("left", left_controller)
+	_update_controller_input_debug("right", right_controller)
+
+func _update_controller_input_debug(hand_name: String, controller: XRController3D) -> void:
+	if controller == null:
+		return
+
+	for action_name in XR_BUTTON_ACTIONS:
+		_log_xr_button_change(hand_name, controller, action_name)
+
+	for action_name in XR_ANALOG_ACTIONS:
+		_log_xr_analog_change(hand_name, controller, action_name)
+
+func _log_xr_button_change(hand_name: String, controller: XRController3D, action_name: String) -> void:
+	if not controller.has_method("is_button_pressed"):
+		return
+
+	var key := hand_name + ":" + action_name
+	var pressed := controller.is_button_pressed(StringName(action_name))
+	if not xr_last_button_states.has(key):
+		xr_last_button_states[key] = pressed
+		return
+
+	if xr_last_button_states[key] == pressed:
+		return
+
+	xr_last_button_states[key] = pressed
+	print("XR %s %s %s" % [hand_name, _format_xr_action_name(action_name), "pressed" if pressed else "released"])
+
+func _log_xr_analog_change(hand_name: String, controller: XRController3D, action_name: String) -> void:
+	if not controller.has_method("get_float"):
+		return
+
+	var key := hand_name + ":" + action_name
+	var value := float(controller.get_float(StringName(action_name)))
+	var previous := 0.0
+	if xr_last_analog_values.has(key):
+		previous = float(xr_last_analog_values[key])
+	elif absf(value) < XR_ANALOG_LOG_THRESHOLD:
+		xr_last_analog_values[key] = value
+		return
+
+	if absf(value - previous) < XR_ANALOG_LOG_THRESHOLD:
+		return
+
+	xr_last_analog_values[key] = value
+	print("XR %s %s value: %.2f" % [hand_name, _format_xr_action_name(action_name), value])
+
+func _format_xr_action_name(action_name: String) -> String:
+	match action_name:
+		"trigger_click":
+			return "trigger"
+		"grip_click":
+			return "grip"
+		"menu_button":
+			return "menu button"
+		"primary_click":
+			return "primary button"
+		"secondary_click":
+			return "secondary button"
+		"ax_button":
+			return "A/X button"
+		"by_button":
+			return "B/Y button"
+		_:
+			return action_name
 
 func _toggle_pause_menu() -> void:
 	if pause_open:
@@ -219,15 +847,17 @@ func _toggle_pause_menu() -> void:
 			_set_arrow_draw_offset(0.0)
 		if has_node("/root/GameManager"):
 			var gm = get_node("/root/GameManager")
-			if gm.power_bar:
-				gm.power_bar.value = 0.0
-				gm.power_bar.visible = false
+			if gm.has_method("set_power_bar_state"):
+				gm.set_power_bar_state(0.0, false)
 
 		pause_open = true
 		get_tree().paused = true
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		if pause_menu:
-			pause_menu.visible = true
+			pause_menu.visible = not xr_active
+		if xr_active:
+			_set_vr_pause_panel_visible(true)
+			_position_vr_pause_panel.call_deferred()
 
 func _resume_game() -> void:
 	get_tree().paused = false
@@ -235,9 +865,13 @@ func _resume_game() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	if pause_menu:
 		pause_menu.visible = false
+	_set_vr_pause_panel_visible(false)
 
 func _restart_game() -> void:
 	get_tree().paused = false
+	_set_vr_pause_panel_visible(false)
+	_clear_vr_hud_registration()
+	_clear_vr_result_registration()
 	if has_node("/root/GameManager"):
 		get_node("/root/GameManager").reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
@@ -245,6 +879,9 @@ func _restart_game() -> void:
 
 func _go_to_main_menu() -> void:
 	get_tree().paused = false
+	_set_vr_pause_panel_visible(false)
+	_clear_vr_hud_registration()
+	_clear_vr_result_registration()
 	if has_node("/root/GameManager"):
 		get_node("/root/GameManager").reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)

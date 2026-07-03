@@ -5,6 +5,11 @@ var already_hit := false
 
 const WOOD_IMPACT_SFX := preload("res://assets/dennish18-arrow-wood-impact-146418.mp3")
 const BODY_IMPACT_SFX := preload("res://assets/dennish18-arrow-body-impact-146419.mp3")
+const DEFAULT_STICK_FORWARD_OFFSET := 0.25
+const GROUND_STICK_FORWARD_OFFSET := 0.55
+const GROUND_STICK_SURFACE_OFFSET := -0.10
+const GROUND_STICK_RAY_BACK := 1.2
+const GROUND_STICK_RAY_FORWARD := 3.0
 
 func _ready() -> void:
 	contact_monitor = true
@@ -90,7 +95,7 @@ func _on_body_entered(body: Node) -> void:
 	var impact_kind := _get_impact_kind(body)
 	_play_world_impact_sfx(impact_kind)
 	_spawn_impact_fx(impact_kind, global_position)
-	_stick_to_target(body)
+	_stick_to_target(body, impact_kind)
 
 func _resolve_hit_target(body: Node) -> Node:
 	var current := body
@@ -205,15 +210,18 @@ func _spawn_impact_fx(kind: String, hit_position: Vector3) -> void:
 		tween.tween_property(chip, "scale", Vector3.ZERO, randf_range(0.32, 0.55)).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 		tween.finished.connect(chip.queue_free)
 
-func _stick_to_target(target: Node) -> void:
+func _stick_to_target(target: Node, impact_kind: String = "") -> void:
 	is_flying = false
 	freeze = true
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 
 	var forward = -global_transform.basis.z.normalized()
-	# Den Pfeil leicht nach vorne schieben.
-	global_position += forward * 0.25
+	if impact_kind == "ground":
+		_set_ground_stick_position(forward)
+	else:
+		# Den Pfeil leicht nach vorne schieben.
+		global_position += forward * DEFAULT_STICK_FORWARD_OFFSET
 	var stuck_transform := global_transform
 
 	# Laufzeitschutz gegen ungueltige Ziel-Nodes.
@@ -228,3 +236,25 @@ func _reparent_stuck_arrow(target: Node3D, stuck_transform: Transform3D) -> void
 
 	reparent(target, true)
 	global_transform = stuck_transform
+
+func _set_ground_stick_position(forward: Vector3) -> void:
+	var space_state := get_world_3d().direct_space_state
+
+	if space_state:
+		var query := PhysicsRayQueryParameters3D.create(
+			global_position - forward * GROUND_STICK_RAY_BACK,
+			global_position + forward * GROUND_STICK_RAY_FORWARD
+		)
+		query.collision_mask = 1
+		query.exclude = [get_rid()]
+		query.collide_with_areas = false
+		query.collide_with_bodies = true
+
+		var hit := space_state.intersect_ray(query)
+		if not hit.is_empty():
+			var hit_position := hit["position"] as Vector3
+			var hit_normal := hit["normal"] as Vector3
+			global_position = hit_position + forward * GROUND_STICK_FORWARD_OFFSET + hit_normal * GROUND_STICK_SURFACE_OFFSET
+			return
+
+	global_position += forward * GROUND_STICK_FORWARD_OFFSET + Vector3.DOWN * 0.18

@@ -1,5 +1,7 @@
 extends Node
 
+const HUDContentScene := preload("res://HUDContent.tscn")
+
 # --- Einstellungen aus dem Menü ---
 var total_arrows: int = 5
 var current_arrows: int = 5
@@ -46,6 +48,9 @@ var result_label: Label
 var crosshair_node: Control
 var arrows_root: Control   # Pfeil-Panel
 var power_bar: ProgressBar
+var hud_content: Control
+var vr_hud_panel: Node
+var vr_result_panel: Node
 func _ready() -> void:
 	load_highscore()
 
@@ -83,6 +88,38 @@ func reset_full_game() -> void:
 	crosshair_node = null
 	arrows_root = null
 	power_bar = null
+	hud_content = null
+	vr_hud_panel = null
+	vr_result_panel = null
+
+
+func register_vr_hud(hud: Node) -> void:
+	vr_hud_panel = hud
+	_update_hud()
+	set_power_bar_state(0.0, false)
+
+
+func clear_vr_hud(hud: Node = null) -> void:
+	if hud == null or hud == vr_hud_panel:
+		vr_hud_panel = null
+
+
+func register_vr_result_panel(panel: Node) -> void:
+	vr_result_panel = panel
+
+
+func clear_vr_result_panel(panel: Node = null) -> void:
+	if panel == null or panel == vr_result_panel:
+		vr_result_panel = null
+
+
+func set_power_bar_state(value: float, is_visible: bool) -> void:
+	var clamped_value := clampf(value, 0.0, 100.0)
+	if hud_content and is_instance_valid(hud_content) and hud_content.has_method("set_power_bar_state"):
+		hud_content.set_power_bar_state(clamped_value, is_visible and not _is_xr_active())
+
+	if _has_valid_vr_hud() and vr_hud_panel.has_method("set_power_bar_state"):
+		vr_hud_panel.set_power_bar_state(clamped_value, is_visible and _is_xr_active())
 
 
 func _apply_round_settings() -> void:
@@ -197,11 +234,15 @@ func _build_hud() -> void:
 
 	hud_layer = CanvasLayer.new()
 	hud_layer.name = "GameHUD"
+	hud_layer.visible = not _is_xr_active()
 	get_tree().current_scene.add_child(hud_layer)
 
 	var hud_root := Control.new()
 	hud_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud_layer.add_child(hud_root)
+
+	hud_content = HUDContentScene.instantiate() as Control
+	hud_root.add_child(hud_content)
 
 	# --- Ortak stil ---
 	var panel_style := StyleBoxFlat.new()
@@ -224,6 +265,7 @@ func _build_hud() -> void:
 	var left_panel := Panel.new()
 	left_panel.position = Vector2(20, 20)
 	left_panel.size     = Vector2(190, panel_h)
+	left_panel.visible = false
 	left_panel.add_theme_stylebox_override("panel", panel_style)
 	hud_root.add_child(left_panel)
 
@@ -266,6 +308,7 @@ func _build_hud() -> void:
 	# --- Rechtes Panel: Runde + Punkte ---
 	var right_panel := Panel.new()
 	right_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	right_panel.visible = false
 	right_panel.offset_left   = -190
 	right_panel.offset_top    =  20
 	right_panel.offset_right  = -16
@@ -372,6 +415,7 @@ func _build_hud() -> void:
 
 	# --- Crosshair ---
 	crosshair_node = Control.new()
+	crosshair_node.visible = false
 	crosshair_node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	crosshair_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_root.add_child(crosshair_node)
@@ -421,14 +465,25 @@ func _build_hud() -> void:
 	hud_root.add_child(power_bar)
 
 func _hide_crosshair() -> void:
-	if crosshair_node and is_instance_valid(crosshair_node):
-		crosshair_node.visible = false
+	if hud_content and is_instance_valid(hud_content) and hud_content.has_method("hide_crosshair"):
+		hud_content.hide_crosshair()
+	if _has_valid_vr_hud() and vr_hud_panel.has_method("hide_crosshair"):
+		vr_hud_panel.hide_crosshair()
 
 
 # ---------------------------------------------------------------------------
 # HUD aktualisieren
 # ---------------------------------------------------------------------------
 func _update_hud() -> void:
+	if hud_layer and is_instance_valid(hud_layer):
+		hud_layer.visible = not _is_xr_active()
+
+	var max_arrows := total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND
+	if hud_content and is_instance_valid(hud_content) and hud_content.has_method("update_values"):
+		hud_content.update_values(total_score, current_round, max_rounds, current_arrows, max_arrows, man_health)
+
+	_update_vr_hud()
+
 	if not health_bar:
 		return
 
@@ -454,7 +509,6 @@ func _update_hud() -> void:
 	# Pfeilsymbole
 	for child in arrows_container.get_children():
 		child.queue_free()
-	var max_arrows := total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND
 	for i in range(max_arrows):
 		arrows_container.add_child(_make_arrow_icon(i < current_arrows))
 
@@ -463,6 +517,29 @@ func _update_hud() -> void:
 		score_label.text = _format_score(total_score)
 	if round_label:
 		round_label.text = "%d / %d" % [current_round, max_rounds]
+
+
+func _update_vr_hud() -> void:
+	if not _has_valid_vr_hud():
+		return
+	if not vr_hud_panel.has_method("update_values"):
+		return
+
+	vr_hud_panel.visible = _is_xr_active()
+	var max_arrows := total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND
+	vr_hud_panel.update_values(total_score, current_round, max_rounds, current_arrows, max_arrows, man_health)
+
+
+func _has_valid_vr_hud() -> bool:
+	return vr_hud_panel != null and is_instance_valid(vr_hud_panel)
+
+
+func _has_valid_vr_result_panel() -> bool:
+	return vr_result_panel != null and is_instance_valid(vr_result_panel)
+
+
+func _is_xr_active() -> bool:
+	return get_viewport() != null and get_viewport().use_xr
 
 
 func _make_arrow_icon(active: bool) -> TextureRect:
@@ -515,6 +592,9 @@ func _show_round_complete_screen() -> void:
 		if not primary.pressed.is_connected(_next_round):
 			primary.pressed.connect(_next_round)
 
+	if _has_valid_vr_result_panel() and vr_result_panel.has_method("show_round_complete"):
+		vr_result_panel.call("show_round_complete", current_round, _format_score(total_score), Callable(self, "_next_round"), Callable(self, "_go_to_main_menu"))
+
 
 func _show_final_win_screen() -> void:
 	check_and_save_highscore()
@@ -537,6 +617,9 @@ func _show_final_win_screen() -> void:
 			primary.pressed.disconnect(_next_round)
 		if not primary.pressed.is_connected(_restart_game):
 			primary.pressed.connect(_restart_game)
+
+	if _has_valid_vr_result_panel() and vr_result_panel.has_method("show_final_win"):
+		vr_result_panel.call("show_final_win", _format_score(total_score), Callable(self, "_restart_game"), Callable(self, "_go_to_main_menu"))
 
 
 func _show_result_screen(won: bool, message: String) -> void:
@@ -564,26 +647,38 @@ func _show_result_screen(won: bool, message: String) -> void:
 		if not primary.pressed.is_connected(_restart_game):
 			primary.pressed.connect(_restart_game)
 
+	if _has_valid_vr_result_panel() and vr_result_panel.has_method("show_result"):
+		vr_result_panel.call("show_result", won, message, _format_score(total_score), Callable(self, "_restart_game"), Callable(self, "_go_to_main_menu"))
+
 
 # ---------------------------------------------------------------------------
 # Navigation
 # ---------------------------------------------------------------------------
 func _next_round() -> void:
+	_hide_vr_result_panel()
 	current_round += 1
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	get_tree().reload_current_scene()
 
 
 func _restart_game() -> void:
+	_hide_vr_result_panel()
 	reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	get_tree().reload_current_scene()
 
 
 func _go_to_main_menu() -> void:
+	_hide_vr_result_panel()
 	reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://MainMenu.tscn")
+
+
+func _hide_vr_result_panel() -> void:
+	if _has_valid_vr_result_panel() and vr_result_panel.has_method("hide_panel"):
+		vr_result_panel.call("hide_panel")
+	vr_result_panel = null
 
 func _show_score_popup(points: int, label: String, world_position: Vector3) -> void:
 	var scene := get_tree().current_scene
