@@ -43,6 +43,11 @@ var vr_hud_recenter_timer := 0.0
 var vr_hud_needs_position := false
 var vr_result_panel: Node3D
 var vr_result_needs_position := false
+var vr_is_drawing := false
+var vr_grip_was_pressed := false
+var vr_current_draw_ratio := 0.0
+var vr_arrow_preview: Node3D
+var vr_draw_line: MeshInstance3D
 
 # --- Ladezustandsvariablen ---
 var is_charging := false
@@ -68,6 +73,13 @@ const VR_PAUSE_PANEL_LAYER := VR_UI_LAYER
 const VR_HUD_LOCAL_OFFSET := Vector3(-0.12, -0.99, -2.2)
 const VR_HUD_RECENTER_ANGLE_DEGREES := 55.0
 const VR_HUD_RECENTER_DELAY := 2.0
+const VR_MIN_DRAW := 0.15
+const VR_MAX_DRAW := 0.75
+const VR_MIN_RELEASE_RATIO := 0.08
+const VR_PREVIEW_FORWARD_OFFSET := 0.175
+const VR_PREVIEW_PULLBACK := 0.45
+const VR_PREVIEW_VISUAL_SCALE := Vector3(1.0, 1.0, 1.40)
+const VR_DRAW_LINE_THICKNESS := 0.012
 const DEBUG_XR_INPUT := false
 const DEBUG_XR_TRACKING := false
 const SHOW_XR_CONTROLLER_DEBUG_MESHES := false
@@ -101,6 +113,7 @@ func _ready() -> void:
 	_setup_vr_pause_panel()
 	_setup_vr_hud.call_deferred()
 	_setup_vr_result_panel.call_deferred()
+	_setup_vr_bow_feedback.call_deferred()
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 	# Kameraachsen zurücksetzen, falls vom vorherigen Frame noch Neigung übrig ist.
@@ -209,8 +222,11 @@ func _process(delta: float) -> void:
 	_update_xr_pointer()
 	_update_vr_hud_recenter(delta)
 	_update_vr_result_position()
+	_update_vr_bow_input(delta)
 
 func _physics_process(delta: float) -> void:
+	if xr_active:
+		return
 	if pause_open:
 		return
 
@@ -373,6 +389,73 @@ func _add_runtime_child(child: Node) -> void:
 		scene_root.add_child.call_deferred(child)
 	else:
 		add_child.call_deferred(child)
+
+func _setup_vr_bow_feedback() -> void:
+	if not xr_active:
+		return
+	if vr_arrow_preview and is_instance_valid(vr_arrow_preview):
+		return
+	if not arrow_scene:
+		return
+
+	vr_arrow_preview = arrow_scene.instantiate() as Node3D
+	vr_arrow_preview.name = "VRArrowPreview"
+	vr_arrow_preview.visible = false
+	vr_arrow_preview.process_mode = Node.PROCESS_MODE_ALWAYS
+	vr_arrow_preview.scale = VR_PREVIEW_VISUAL_SCALE
+	_prepare_preview_arrow(vr_arrow_preview)
+
+	_add_runtime_child(vr_arrow_preview)
+
+func _prepare_preview_arrow(preview_arrow: Node) -> void:
+	if preview_arrow == null:
+		return
+
+	preview_arrow.set("preview_mode", true)
+	if preview_arrow is RigidBody3D:
+		var rigid_preview := preview_arrow as RigidBody3D
+		rigid_preview.freeze = true
+		rigid_preview.sleeping = true
+		rigid_preview.linear_velocity = Vector3.ZERO
+		rigid_preview.angular_velocity = Vector3.ZERO
+		rigid_preview.contact_monitor = false
+		rigid_preview.collision_layer = 0
+		rigid_preview.collision_mask = 0
+
+	_disable_preview_physics_nodes(preview_arrow)
+
+func _disable_preview_physics_nodes(node: Node) -> void:
+	if node is CollisionShape3D:
+		(node as CollisionShape3D).disabled = true
+	elif node is RayCast3D:
+		(node as RayCast3D).enabled = false
+	elif node is CollisionObject3D:
+		var collision_object := node as CollisionObject3D
+		collision_object.collision_layer = 0
+		collision_object.collision_mask = 0
+
+	for child in node.get_children():
+		_disable_preview_physics_nodes(child)
+
+func _hide_vr_bow_feedback() -> void:
+	if vr_arrow_preview and is_instance_valid(vr_arrow_preview):
+		vr_arrow_preview.visible = false
+
+func _update_vr_bow_feedback() -> void:
+	if not xr_active or not vr_is_drawing or not left_controller or not right_controller:
+		_hide_vr_bow_feedback()
+		return
+	if not vr_arrow_preview or not is_instance_valid(vr_arrow_preview):
+		return
+
+	var bow_forward := -left_controller.global_transform.basis.z.normalized()
+	var preview_position := left_controller.global_position + bow_forward * (VR_PREVIEW_FORWARD_OFFSET - vr_current_draw_ratio * VR_PREVIEW_PULLBACK)
+	vr_arrow_preview.visible = true
+	vr_arrow_preview.global_position = preview_position
+	if absf(bow_forward.dot(Vector3.UP)) < 0.98:
+		vr_arrow_preview.look_at(preview_position + bow_forward, Vector3.UP)
+	else:
+		vr_arrow_preview.look_at(preview_position + bow_forward, Vector3.RIGHT)
 
 func _setup_vr_hud() -> void:
 	if not xr_active:
@@ -869,6 +952,7 @@ func _resume_game() -> void:
 
 func _restart_game() -> void:
 	get_tree().paused = false
+	_cancel_vr_draw()
 	_set_vr_pause_panel_visible(false)
 	_clear_vr_hud_registration()
 	_clear_vr_result_registration()
@@ -879,6 +963,7 @@ func _restart_game() -> void:
 
 func _go_to_main_menu() -> void:
 	get_tree().paused = false
+	_cancel_vr_draw()
 	_set_vr_pause_panel_visible(false)
 	_clear_vr_hud_registration()
 	_clear_vr_result_registration()
@@ -886,6 +971,137 @@ func _go_to_main_menu() -> void:
 		get_node("/root/GameManager").reset_full_game()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://MainMenu.tscn")
+
+func _update_vr_bow_input(delta: float) -> void:
+	if not xr_active:
+		vr_grip_was_pressed = false
+		if vr_is_drawing:
+			_cancel_vr_draw()
+		return
+	if pause_open:
+		vr_grip_was_pressed = false
+		if vr_is_drawing:
+			_cancel_vr_draw()
+		return
+	if not left_controller or not right_controller:
+		return
+	if vr_is_drawing and not _can_continue_vr_draw():
+		_cancel_vr_draw()
+		return
+
+	var grip_pressed := _is_controller_button_pressed(right_controller, &"grip_click")
+	if not grip_pressed and right_controller.has_method("get_float"):
+		grip_pressed = float(right_controller.get_float(&"grip")) >= 0.55
+
+	if grip_pressed and not vr_grip_was_pressed:
+		_start_vr_draw()
+	elif grip_pressed and vr_is_drawing:
+		_update_vr_draw(delta)
+	elif not grip_pressed and vr_grip_was_pressed:
+		_release_vr_draw()
+
+	vr_grip_was_pressed = grip_pressed
+
+func _start_vr_draw() -> void:
+	if not _can_start_vr_draw():
+		return
+
+	vr_is_drawing = true
+	vr_current_draw_ratio = 0.0
+	current_power = min_power
+	_start_draw_sfx()
+	_update_vr_draw(0.0)
+
+func _update_vr_draw(_delta: float) -> void:
+	if not vr_is_drawing:
+		return
+
+	vr_current_draw_ratio = _get_vr_draw_ratio()
+	current_power = lerpf(min_power, max_power, vr_current_draw_ratio)
+	_update_draw_sfx(vr_current_draw_ratio)
+	_update_vr_bow_feedback()
+
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.has_method("set_power_bar_state"):
+			gm.set_power_bar_state(vr_current_draw_ratio * 100.0, true)
+
+func _release_vr_draw() -> void:
+	if not vr_is_drawing:
+		return
+
+	var release_ratio := vr_current_draw_ratio
+	var release_power := current_power
+	_cancel_vr_draw()
+
+	if release_ratio < VR_MIN_RELEASE_RATIO:
+		return
+
+	_fire_vr_arrow(release_power)
+
+func _cancel_vr_draw() -> void:
+	vr_is_drawing = false
+	vr_current_draw_ratio = 0.0
+	current_power = 0.0
+	_stop_draw_sfx()
+	_hide_vr_bow_feedback()
+
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.has_method("set_power_bar_state"):
+			gm.set_power_bar_state(0.0, false)
+
+func _can_start_vr_draw() -> bool:
+	if not xr_active or pause_open or not left_controller or not right_controller:
+		return false
+	return _can_continue_vr_draw()
+
+func _can_continue_vr_draw() -> bool:
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.game_finished or gm.current_arrows <= 0:
+			return false
+	return true
+
+func _get_vr_draw_ratio() -> float:
+	if not left_controller or not right_controller:
+		return 0.0
+
+	var bow_forward := -left_controller.global_transform.basis.z.normalized()
+	var bow_to_draw_hand := right_controller.global_position - left_controller.global_position
+	var backward_draw := bow_to_draw_hand.dot(-bow_forward)
+	var ratio := (backward_draw - VR_MIN_DRAW) / (VR_MAX_DRAW - VR_MIN_DRAW)
+	return clampf(ratio, 0.0, 1.0)
+
+func _fire_vr_arrow(final_power: float) -> void:
+	if not arrow_scene:
+		push_warning("Achtung: Pfeilszene ist nicht definiert! Bitte im Inspector zuweisen.")
+		return
+	if not left_controller:
+		return
+
+	if has_node("/root/GameManager"):
+		var gm = get_node("/root/GameManager")
+		if gm.game_finished or gm.current_arrows <= 0:
+			return
+
+	var arrow_instance = arrow_scene.instantiate() as RigidBody3D
+	get_tree().current_scene.add_child(arrow_instance)
+
+	var forward_direction := -left_controller.global_transform.basis.z.normalized()
+	var spawn_transform := left_controller.global_transform
+	spawn_transform.origin = left_controller.global_position + forward_direction * 0.18
+	arrow_instance.global_transform = spawn_transform
+	arrow_instance.look_at(arrow_instance.global_position + forward_direction, Vector3.UP)
+
+	arrow_instance.sleeping = false
+	arrow_instance.linear_velocity = forward_direction * final_power
+
+	if has_node("/root/GameManager"):
+		get_node("/root/GameManager").arrow_fired()
+
+	if has_node("XRCamera3D/ArrowSpawn/ShootSound"):
+		$XRCamera3D/ArrowSpawn/ShootSound.play()
 
 func _fire_arrow(final_power: float) -> void:
 	if not arrow_scene:

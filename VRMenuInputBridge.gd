@@ -12,6 +12,7 @@ var ui_viewport: SubViewport
 var controller: XRController3D
 var beam: MeshInstance3D
 var hit_marker: MeshInstance3D
+var show_beam := true
 
 var _last_mouse_pos := Vector2.ZERO
 var _hovering := false
@@ -98,7 +99,7 @@ func _push_viewport_input(event: InputEvent) -> void:
 
 func _set_pointer_visible(is_visible: bool) -> void:
 	if beam:
-		beam.visible = is_visible
+		beam.visible = is_visible and show_beam
 	if not is_visible and hit_marker:
 		hit_marker.visible = false
 

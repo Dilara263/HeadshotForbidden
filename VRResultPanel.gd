@@ -146,6 +146,7 @@ func _build_panel() -> void:
 		bridge.controller = controller
 		bridge.beam = _beam
 		bridge.hit_marker = _hit_marker
+		bridge.show_beam = false
 		bridge.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(bridge)
 

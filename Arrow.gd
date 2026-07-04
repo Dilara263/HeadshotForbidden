@@ -2,6 +2,7 @@ extends RigidBody3D
 
 var is_flying: bool = true
 var already_hit := false
+var preview_mode := false
 
 const WOOD_IMPACT_SFX := preload("res://assets/dennish18-arrow-wood-impact-146418.mp3")
 const BODY_IMPACT_SFX := preload("res://assets/dennish18-arrow-body-impact-146419.mp3")
@@ -12,6 +13,14 @@ const GROUND_STICK_RAY_BACK := 1.2
 const GROUND_STICK_RAY_FORWARD := 3.0
 
 func _ready() -> void:
+	if preview_mode:
+		contact_monitor = false
+		collision_layer = 0
+		collision_mask = 0
+		freeze = true
+		sleeping = true
+		return
+
 	contact_monitor = true
 	max_contacts_reported = 8
 	# Der Pfeil muss auf Layer 3 liegen.
@@ -26,6 +35,8 @@ func _ready() -> void:
 	print("Pfeil-Layer: ", collision_layer, " Pfeil-Maske: ", collision_mask)
 	
 func _physics_process(_delta: float) -> void:
+	if preview_mode:
+		return
 	if is_flying and linear_velocity.length() > 0.1:
 		var direction = linear_velocity.normalized()
 
@@ -35,6 +46,8 @@ func _physics_process(_delta: float) -> void:
 			look_at(global_position + direction, Vector3.RIGHT)
 
 func _on_body_entered(body: Node) -> void:
+	if preview_mode:
+		return
 	if already_hit:
 		return
 	already_hit = true
