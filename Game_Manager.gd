@@ -16,6 +16,8 @@ var current_round: int = 1
 var max_rounds: int = 3
 
 const ARROWS_LOSS_PER_ROUND: int = 1
+const ROUND_ADVANCE_ARROW_BONUS: int = 2
+const MAX_CURRENT_ARROWS: int = 5
 const APPLE_SCALE_PER_ROUND: Array = [1.0, 0.72, 0.50]
 
 # 0=Sehr kurz  1=Kurz  2=Mittel  3=Lang  4=Sehr lang
@@ -51,13 +53,18 @@ var power_bar: ProgressBar
 var hud_content: Control
 var vr_hud_panel: Node
 var vr_result_panel: Node
+var preserve_arrows_on_setup := false
 func _ready() -> void:
 	load_highscore()
 
 func setup_game() -> void:
 	man_health = 100.0
 	game_finished = false
-	current_arrows = max(total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND, 1)
+	if preserve_arrows_on_setup:
+		current_arrows = clampi(current_arrows, 0, MAX_CURRENT_ARROWS)
+		preserve_arrows_on_setup = false
+	else:
+		current_arrows = clampi(total_arrows, 1, MAX_CURRENT_ARROWS)
 
 	await get_tree().process_frame
 
@@ -73,7 +80,8 @@ func reset_full_game() -> void:
 	current_round = 1
 	game_finished = false
 	man_health = 100.0
-	current_arrows = max(total_arrows, 1)
+	current_arrows = clampi(total_arrows, 1, MAX_CURRENT_ARROWS)
+	preserve_arrows_on_setup = false
 
 	if hud_layer and is_instance_valid(hud_layer):
 		hud_layer.queue_free()
@@ -478,7 +486,7 @@ func _update_hud() -> void:
 	if hud_layer and is_instance_valid(hud_layer):
 		hud_layer.visible = not _is_xr_active()
 
-	var max_arrows := total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND
+	var max_arrows := MAX_CURRENT_ARROWS
 	if hud_content and is_instance_valid(hud_content) and hud_content.has_method("update_values"):
 		hud_content.update_values(total_score, current_round, max_rounds, current_arrows, max_arrows, man_health)
 
@@ -526,7 +534,7 @@ func _update_vr_hud() -> void:
 		return
 
 	vr_hud_panel.visible = _is_xr_active()
-	var max_arrows := total_arrows - (current_round - 1) * ARROWS_LOSS_PER_ROUND
+	var max_arrows := MAX_CURRENT_ARROWS
 	vr_hud_panel.update_values(total_score, current_round, max_rounds, current_arrows, max_arrows, man_health)
 
 
@@ -656,6 +664,8 @@ func _show_result_screen(won: bool, message: String) -> void:
 # ---------------------------------------------------------------------------
 func _next_round() -> void:
 	_hide_vr_result_panel()
+	current_arrows = min(current_arrows + ROUND_ADVANCE_ARROW_BONUS, MAX_CURRENT_ARROWS)
+	preserve_arrows_on_setup = true
 	current_round += 1
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	get_tree().reload_current_scene()
