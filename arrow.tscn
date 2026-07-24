@@ -7,8 +7,8 @@
 [ext_resource type="AudioStream" uid="uid://dfry2fswqu057" path="res://assets/freesound_community-male-hurt-sound-95206.mp3" id="5_24k4p"]
 
 [sub_resource type="CylinderShape3D" id="CylinderShape3D_a8t2u"]
-height = 1.4
-radius = 0.030273438
+height = 0.5674316
+radius = 0.0146484375
 
 [node name="Arrow" type="RigidBody3D" unique_id=2001279421]
 collision_layer = 2
@@ -22,7 +22,7 @@ transform = Transform3D(-4.371139e-09, 0, 0.1, 0, 0.1, 0, -0.1, 0, -4.371139e-09
 mesh = ExtResource("2_a8t2u")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=950960051]
-transform = Transform3D(-1, -8.742278e-08, -4.371139e-08, 4.371139e-08, 1.9106855e-15, -1, 8.742278e-08, -1, 1.9106855e-15, -0.07969445, -0.08663055, -0.16981296)
+transform = Transform3D(-1, -8.742278e-08, -4.371139e-08, 4.371139e-08, 1.9106855e-15, -1, 8.742278e-08, -1, 1.9106855e-15, 0.0010461565, -0.00040858984, 0.078453645)
 shape = SubResource("CylinderShape3D_a8t2u")
 
 [node name="RayCast3D" type="RayCast3D" parent="." unique_id=34416439]

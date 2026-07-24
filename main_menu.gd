@@ -1,6 +1,7 @@
 extends Control
 
 const VRMenuInputBridge := preload("res://VRMenuInputBridge.gd")
+const VRMenuEnvironment := preload("res://VRMenuEnvironment.gd")
 const VR_MENU_VIEWPORT_SIZE := Vector2i(1280, 720)
 const VR_MENU_PANEL_WIDTH := 1.6
 const VR_MENU_PANEL_HEIGHT := 0.9
@@ -386,6 +387,8 @@ func _setup_vr_menu() -> void:
 	vr_menu_rig.name = "VRMenuRig"
 	add_child(vr_menu_rig)
 
+	_setup_vr_menu_environment()
+
 	var xr_origin := XROrigin3D.new()
 	xr_origin.name = "XROrigin3D"
 	vr_menu_rig.add_child(xr_origin)
@@ -466,6 +469,11 @@ func _setup_vr_menu() -> void:
 	vr_menu_rig.add_child(input_bridge)
 
 	_position_vr_menu_panel.call_deferred(xr_camera, panel_body)
+
+func _setup_vr_menu_environment() -> void:
+	var environment := VRMenuEnvironment.new()
+	environment.name = "VRMenuEnvironment"
+	vr_menu_rig.add_child(environment)
 
 func _position_vr_menu_panel(xr_camera: XRCamera3D, panel_body: StaticBody3D) -> void:
 	await get_tree().process_frame
