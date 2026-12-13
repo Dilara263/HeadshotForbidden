@@ -98,7 +98,7 @@ I added the VR version of the game: Quest Link support, controller tracking, the
 
 ## Team
 
-Developed together with İlsu Yüksel, Mert Duyar and [aemref](https://github.com/aemref).
+Developed together with İlsu Yüksel, Mert Duyar, Emre Filiz and Berkay Aysel.
 
 ## Credits
 
